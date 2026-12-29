@@ -1,0 +1,260 @@
+[
+  {
+    "id": "argument-01",
+    "axioms": [
+      "exists y forall x R(x,y)"
+    ],
+    "hypothesis": "forall x exists y R(x,y)",
+    "expected": "proved"
+  },
+  {
+    "id": "argument-02",
+    "axioms": [
+      "forall x exists y R(x,y)"
+    ],
+    "hypothesis": "exists y forall x R(x,y)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "argument-03",
+    "axioms": [
+      "exists x (P(x) and not Q(x))"
+    ],
+    "hypothesis": "forall x (P(x) implies not Q(x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "argument-04",
+    "axioms": [
+      "forall x (S(x) implies T(A))",
+      "S(D)"
+    ],
+    "hypothesis": "T(A)",
+    "expected": "proved"
+  },
+  {
+    "id": "argument-05",
+    "axioms": [
+      "forall x (A(x) implies B(x))",
+      "forall x (B(x) implies C(x))"
+    ],
+    "hypothesis": "forall x (A(x) implies C(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "argument-06",
+    "axioms": [
+      "exists x (D(x) or E(x))",
+      "forall x (D(x) implies F(x))"
+    ],
+    "hypothesis": "exists x (D(x) and F(x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "argument-07",
+    "axioms": [
+      "forall x forall y (R(x,y) or R(y,x))"
+    ],
+    "hypothesis": "R(J,J)",
+    "expected": "proved"
+  },
+  {
+    "id": "argument-08",
+    "axioms": [
+      "exists x exists y (R(x,y) or R(y,x))"
+    ],
+    "hypothesis": "R(J,J)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "argument-09",
+    "axioms": [
+      "(forall x P(x)) implies (forall x Q(x))",
+      "exists x not P(x)"
+    ],
+    "hypothesis": "exists x not Q(x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "argument-10",
+    "axioms": [
+      "(exists x M(x)) implies (exists x N(x))",
+      "not (exists x N(x))"
+    ],
+    "hypothesis": "forall x not M(x)",
+    "expected": "proved"
+  },
+  {
+    "id": "conflict-01",
+    "axioms": [
+      "S(A) implies T(M)",
+      "T(M) implies S(A)",
+      "T(M) and not S(A)"
+    ],
+    "hypothesis": "false",
+    "expected": "proved"
+  },
+  {
+    "id": "conflict-02",
+    "axioms": [
+      "not (exists x R(x,A))",
+      "forall x forall y R(y,x)"
+    ],
+    "hypothesis": "false",
+    "expected": "proved"
+  },
+  {
+    "id": "conflict-03",
+    "axioms": [
+      "not (exists x exists y L(x,y))",
+      "L(A,A)"
+    ],
+    "hypothesis": "false",
+    "expected": "proved"
+  },
+  {
+    "id": "conflict-04",
+    "axioms": [
+      "forall x (P(x) implies Q(x))",
+      "forall z (P(z) implies R(z))",
+      "forall y P(y)",
+      "not Q(A) and not R(B)"
+    ],
+    "hypothesis": "false",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-01",
+    "axioms": [],
+    "hypothesis": "(forall x (A(x) implies not B(x))) iff (not (exists x (A(x) and B(x))))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-02",
+    "axioms": [],
+    "hypothesis": "(forall x (not A(x) implies B(D))) iff ((forall x A(x)) or B(D))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-03",
+    "axioms": [],
+    "hypothesis": "(forall x (F(x) and G(A))) iff ((forall x F(x)) and G(A))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-04",
+    "axioms": [],
+    "hypothesis": "(exists x (F(x) or G(A))) iff ((exists x F(x)) or G(A))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-05",
+    "axioms": [],
+    "hypothesis": "(forall x (G(A) implies F(x))) iff (G(A) implies (forall x F(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-06",
+    "axioms": [],
+    "hypothesis": "(forall x (F(x) implies G(A))) iff ((exists x F(x)) implies G(A))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-07",
+    "axioms": [],
+    "hypothesis": "(exists x (G(A) implies F(x))) iff (G(A) implies (exists x F(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "conversion-08",
+    "axioms": [],
+    "hypothesis": "(exists x (F(x) implies G(A))) iff ((forall x F(x)) implies G(A))",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-01",
+    "axioms": [
+      "P(A) or Q(B)",
+      "Q(B) implies B = C",
+      "not P(A)"
+    ],
+    "hypothesis": "Q(C)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-02",
+    "axioms": [
+      "M = N or N = O",
+      "A(N)"
+    ],
+    "hypothesis": "A(M) or A(O)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-03",
+    "axioms": [
+      "forall x x = M",
+      "R(M,A)"
+    ],
+    "hypothesis": "exists x R(x,x)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-04",
+    "axioms": [
+      "forall x forall y (R(x,y) implies x = y)"
+    ],
+    "hypothesis": "R(A,B) implies R(B,A)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-05",
+    "axioms": [
+      "not (exists x not (x = M))"
+    ],
+    "hypothesis": "forall x forall y (P(x) implies P(y))",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-06",
+    "axioms": [
+      "exists x J(x)",
+      "exists x not J(x)"
+    ],
+    "hypothesis": "exists x exists y not (x = y)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-07",
+    "axioms": [
+      "forall x (x = N iff M(x))",
+      "forall x (O(x) or not M(x))"
+    ],
+    "hypothesis": "O(N)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-08",
+    "axioms": [
+      "exists x D(x)",
+      "forall x (x = P iff D(x))"
+    ],
+    "hypothesis": "D(P)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-09",
+    "axioms": [
+      "exists x ((K(x) and (forall y (K(y) implies x = y))) and B(x))",
+      "K(D)"
+    ],
+    "hypothesis": "B(D)",
+    "expected": "proved"
+  },
+  {
+    "id": "identity-10",
+    "axioms": [],
+    "hypothesis": "P(A) implies (forall x (P(x) or not (x = A)))",
+    "expected": "proved"
+  }
+]

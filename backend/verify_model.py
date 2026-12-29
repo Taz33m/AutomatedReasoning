@@ -9,6 +9,7 @@ import sys
 
 from logic_parser import Grammar, SizeLimit
 
+DOMAIN_SIZES = (1, 2, 3)
 MAX_ENTRIES = 128
 MAX_STEPS = 100_000
 
@@ -18,7 +19,7 @@ def _signature(formulas):
     constants, functions, predicates = set(), {}, {}
 
     def record(symbols, name, args):
-        if symbols.setdefault(name, len(args)) != len(args):
+        if name != "=" and symbols.setdefault(name, len(args)) != len(args):
             raise ValueError("Inconsistent arity")
         for term in args:
             if term.type == "const":
@@ -71,7 +72,7 @@ class _Evaluator:
         }:
             raise ValueError("Invalid model")
         self.size = model["size"]
-        if type(self.size) is not int or self.size not in (1, 2):
+        if type(self.size) is not int or self.size not in DOMAIN_SIZES:
             raise ValueError("Invalid domain")
 
         names, functions, predicates = _signature(formulas)
@@ -104,18 +105,19 @@ class _Evaluator:
         if self.remaining < 0:
             raise SizeLimit
 
+    def _value(self, term, env):
+        self._step()
+        if term.type == "var":
+            return env[term.name]
+        if term.type == "const":
+            return self.constants[term.name]
+        return self.functions[term.name][self._index(term.args, env)]
+
     def _index(self, terms, env):
         # Row-major order. The rightmost argument varies fastest.
         index = 0
         for term in terms:
-            self._step()
-            if term.type == "var":
-                value = env[term.name]
-            elif term.type == "const":
-                value = self.constants[term.name]
-            else:
-                value = self.functions[term.name][self._index(term.args, env)]
-            index = index * self.size + value
+            index = index * self.size + self._value(term, env)
         return index
 
     def holds(self, node, env):
@@ -123,6 +125,9 @@ class _Evaluator:
         op = node[0]
         if op == "atom":
             atom = node[1]
+            if atom.predicate == "=":
+                left, right = atom.terms
+                return self._value(left, env) == self._value(right, env)
             return self.predicates[atom.predicate][self._index(atom.terms, env)]
         if op in ("true", "false"):
             return op == "true"

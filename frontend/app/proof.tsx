@@ -23,6 +23,8 @@ function stepLabel(step: Step) {
   switch (step.operation) {
     case 'axiom':
       return `Axiom ${step.axiom_index! + 1}`
+    case 'identity':
+      return 'Equality rule'
     case 'negated_goal':
       return 'Negated hypothesis'
     case 'resolution':
@@ -42,8 +44,20 @@ function Details({ step, steps, jump }: { step: Step; steps: Step[]; jump: (n: n
     <div className="step-details">
       {step.source ? (
         <>
-          <p>{step.operation === 'axiom' ? 'Source axiom' : 'Hypothesis before negation'}</p>
+          <p>
+            {step.operation === 'identity'
+              ? 'Built-in equality rule'
+              : step.operation === 'axiom'
+                ? 'Source axiom'
+                : 'Hypothesis before negation'}
+          </p>
           <code>{step.source}</code>
+          {step.clause.includes('$case') && (
+            <p>
+              To refute an equivalence, one side must be true and the other false. $case selects the
+              left side as true. Its negation selects the right.
+            </p>
+          )}
           {step.clause.includes('$s') && <p>Each $s symbol names a fresh Skolem term.</p>}
         </>
       ) : (

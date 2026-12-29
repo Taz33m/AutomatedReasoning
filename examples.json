@@ -19,6 +19,26 @@
   },
   {
     "axioms": [
+      "Ada = Editor",
+      "Signed(Ada)"
+    ],
+    "description": "Ada is the editor. If Ada signed the report, did the editor sign it?",
+    "hypothesis": "Signed(Editor)",
+    "name": "Two names"
+  },
+  {
+    "axioms": [
+      "exists x (Host(x) and Speaker(x))",
+      "exists x not Host(x)",
+      "exists x not Speaker(x)"
+    ],
+    "description": "One person has both roles. Someone lacks each role. Must anyone lack both?",
+    "hypothesis": "exists x (not Host(x) and not Speaker(x))",
+    "name": "Two roles",
+    "hint": "One person has both roles, one hosts only, and one speaks only. Everyone has at least one role."
+  },
+  {
+    "axioms": [
       "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
       "R(A, B)",
       "R(B, C)"

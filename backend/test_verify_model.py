@@ -68,7 +68,7 @@ class VerifyModelTests(unittest.TestCase):
         goal = "P(f(A))"
         self.assertTrue(verify_model([], goal, m))
         for changes in (
-            [{"size": n} for n in (True, 0, 3, 2.0, None)]
+            [{"size": n} for n in (True, 0, 4, 2.0, None)]
             + [{"constants": c} for c in ({}, {"A": False}, {"A": 2}, {"A": 0, "B": 0})]
             + [
                 {"functions": []},

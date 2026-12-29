@@ -83,7 +83,15 @@ function Guide() {
             Quantifiers extend to the end of the surrounding formula. From highest to lowest
             precedence, use ¬, ∧, ∨, →, ↔. Group with parentheses.
           </p>
-          <p>Equality and arithmetic are unsupported.</p>
+          <p>
+            Write <code>A = B</code> when two terms name the same object. Use <code>A != B</code> or{' '}
+            <code>A ≠ B</code> for distinct objects. Different names alone do not imply different
+            objects.
+          </p>
+          <p>
+            Counterexamples use up to three objects. Unknown leaves larger domains open. Arithmetic
+            is unsupported.
+          </p>
         </div>
       </dialog>
     </>

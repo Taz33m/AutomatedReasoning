@@ -1,0 +1,26 @@
+[
+  {
+    "id": "yale-8.3",
+    "axioms": [],
+    "hypothesis": "exists x exists y (x = y)",
+    "expected": "proved"
+  },
+  {
+    "id": "yale-8.6a",
+    "axioms": [],
+    "hypothesis": "(exists x (x = x)) implies (forall y exists z (y = z))",
+    "expected": "proved"
+  },
+  {
+    "id": "yale-8.6b",
+    "axioms": [],
+    "hypothesis": "forall x (F(x) or not F(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "yale-8.6c",
+    "axioms": [],
+    "hypothesis": "forall x (G(x) or x = x)",
+    "expected": "proved"
+  }
+]

@@ -19,7 +19,7 @@ The result is **COUNTEREXAMPLE**. In this two-person world, each person trusts o
 
 Swap the two formulas and the result is **PROVED**. If one person has everyone’s trust, that person supplies a witness for every row.
 
-[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [Search limits](#search-and-limits)
+[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [University benchmark](benchmarks/university) · [Search limits](#search-and-limits)
 
 ![The workbench shows both quantifier orders and a checked interpretation of Trusts on two people.](docs/trust.png)
 
@@ -39,6 +39,30 @@ Here `P = False` and `Q = True` satisfy both assumptions. Observing the conseque
 | Conflicting axioms | The proof reaches a contradiction using only the axioms. In classical logic any conclusion follows. Check the premises first. |
 | Counterexample | Every axiom holds in a particular model where the goal is false. The goal might be true in other models. |
 | Unknown | Neither search settled the question within its limits. |
+
+## Try a university exercise
+
+A person at a conference is both a host and a speaker. Someone is missing from the host list. Someone is missing from the speaker list. **Must someone be missing from both?**
+
+Select **Examples → Two roles** or run this adaptation of [exercise invalid-08](benchmarks/university/holdout.json).
+
+```sh
+python3 backend/check.py \
+  --axiom 'exists x (Host(x) and Speaker(x))' \
+  --axiom 'exists x not Host(x)' \
+  --axiom 'exists x not Speaker(x)' \
+  --goal 'exists x (not Host(x) and not Speaker(x))'
+```
+
+| Person | Hosts | Speaks |
+| :--- | :---: | :---: |
+| Both roles | Yes | Yes |
+| Host only | Yes | No |
+| Speaker only | No | Yes |
+
+The two people missing from the lists can be different. With only two people, the person without one role would have to lack both. The old two-object search returned **Unknown**. The workbench now finds the three-person counterexample. Try removing the host-only person’s one role and watch the conclusion change.
+
+The [university benchmark](benchmarks/university) covers 96 formal checks drawn from *forall x* Calgary and Yale CS 470. The previous version settled 71. The current version returns **45 proofs and 51 checked counterexamples**. The last 23 checks were first run after freezing the engine. See the [source mapping and results](benchmarks/university#results) for what those counts measure.
 
 ## Verify a counterexample
 
@@ -89,10 +113,21 @@ Change the second axiom to `Human(Plato)` and press **Run proof** or **Ctrl/⌘ 
 
 </details>
 
+### When two names refer to one person
+
+Choose **Examples → Two names**. Ada signed the report. If Ada is the editor, did the editor sign it?
+
+```sh
+python3 backend/check.py --axiom 'Ada = Editor' --axiom 'Signed(Ada)' --goal 'Signed(Editor)'
+```
+
+Expand **Equality rule** to see why `Signed(Ada)` transfers to `Signed(Editor)`. Change the first axiom to `Ada != Editor` and run it again. The counterexample assigns the names to different people and only Ada signs.
+
 ## Write formulas
 
 - Use uppercase names for predicates and constants, as in `Knows(Ada, Bob)`. Use lowercase for variables and functions, as in `Knows(x, mentor(x))`. Keep the number of arguments to each predicate or function fixed.
 - Write `forall x` or `∀x` and `exists x` or `∃x`. A quantifier extends to the end of its surrounding formula. Free variables are universally quantified **before** negating the hypothesis. For instance, `P(a)` means `forall a P(a)`. Use `P(A)` for a named individual.
+- Use `=` for identity and `!=` or `≠` for distinct objects. For example, `mentor(Ada) = Ben`. Two names may refer to the same object unless the formulas rule that out.
 - Operators in decreasing precedence are `not` (¬), `and` (∧), `or` (∨), `implies` (→) and `iff` (↔). Implication associates to the right. Use parentheses to group terms. Propositions such as `P`, `true` and `false` are supported.
 
 ## API
@@ -105,7 +140,7 @@ curl -s http://127.0.0.1:5000/api/prove \
 
 `POST /api/prove` accepts zero to 24 axioms and a hypothesis. By default it runs resolution alone for compatibility. The response includes `status` (`proved` or `unknown`), `reason`, `steps`, `trace` and search statistics. JSON parent and axiom indices start at zero. The UI and text trace number steps from one. Successful traces retain only ancestors of `□`. Unknown results include the search log. Invalid formulas return HTTP 400 with a field and, when available, a one-based character position.
 
-Set `counterexamples: true` to enable the same model search as the workbench. A checked result has `status: "counterexample"`, a `resolution_reason` and a `counterexample` object containing `axioms`, `hypothesis` and `model`. Send that object to `POST /api/evaluate` to get a Boolean per axiom and one for the hypothesis. Invalid or over-budget interpretations return HTTP 400. The model uses zero-based object IDs and complete row-major tables with the last argument varying fastest. Different constants can refer to one object.
+Set `counterexamples: true` to enable the same model search as the workbench. A checked result has `status: "counterexample"`, a `resolution_reason` and a `counterexample` object containing `axioms`, `hypothesis` and `model`. Send that object to `POST /api/evaluate` to get a Boolean per axiom and one for the hypothesis. Invalid or over-budget interpretations return HTTP 400. The model uses zero-based object IDs and complete row-major tables with the last argument varying fastest. Equality compares object IDs directly. A counterexample found before resolution has `resolution_reason: "not_run"`, zero generated clauses and no proof steps.
 
 `POST /api/parse` takes `{"statement":"P implies Q"}` and returns clauses in conjunctive normal form. `GET /api/examples` lists the examples. `GET /api/health` checks the server.
 
@@ -113,11 +148,17 @@ Set `counterexamples: true` to enable the same model search as the workbench. A 
 
 The [parser](backend/logic_parser.py) standardizes bound variables and introduces fresh Skolem terms such as `$s1(x)`. The [engine](backend/inference_engine.py) applies resolution and factoring with an occurs check. Choose `unit_preference`, `size_weight`, `breadth_first` or `set_of_support`. The last prioritizes the negated hypothesis before falling back to unrestricted search. The default `hybrid` tries other strategies when a search budget runs out.
 
-This is an educational, bounded prover without equality or arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
+Proof steps marked `identity` use reflexivity, symmetry, transitivity or substitution in a predicate or function. For a closed goal `A iff B`, the internal symbol `$case` selects the possibility that A holds and B fails. Its negation selects the reverse. A successful proof rules out both possibilities.
 
-When enabled, [model search](backend/counterexample.py) tries domains of one and two objects after an inconclusive proof attempt. The search assigns values as clauses require them. It limits visible tables to 128 entries in total, pending assignments to 256 and evaluation work to 100,000 reads per size. The verifier also has an independent 100,000-step budget. A limit or failed check leaves the answer unknown.
+This educational prover has bounded search and no arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
 
-For example, `P(A) and not P(B) and not P(C) and Q(B) and not Q(C)` needs three distinct objects. With that axiom and goal `false`, expect **Unknown**. The premises are satisfiable, but neither supported domain can exhibit that fact.
+When enabled, [model search](backend/counterexample.py) tries one, two and then three objects. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The search assigns values as clauses require them. It limits visible tables to 128 entries in total, pending assignments to 256 and evaluation work to 100,000 reads per size. The verifier also has an independent 100,000-step budget. A limit or failed check leaves the answer unknown.
+
+Try requiring four distinct objects. The axiom is satisfiable. The expected result is **Unknown** because all supported domains are too small.
+
+```sh
+python3 backend/check.py --axiom 'A != B and A != C and A != D and B != C and B != D and C != D' --goal false
+```
 
 ## Verify the project
 
@@ -126,6 +167,7 @@ With the virtual environment active, run these commands from the repository root
 ```sh
 python -m unittest discover -s backend -v
 python backend/test_benchmarks.py
+python benchmarks/university/run.py
 cd frontend
 npm ci
 npm run typecheck
@@ -151,4 +193,4 @@ Why five extra counterexamples? Consider `exists x P(x)` and the goal `P(A) or P
 
 For a wrong answer, [open an issue](https://github.com/Taz33m/AutomatedReasoning/issues) with the smallest shareable axioms and goal, the result you expected and a model or derivation that explains why. Saved files contain your formulas. Remove private examples before sharing. For a fix, add the failing case under `backend/` or `frontend/tests/` and run the checks above.
 
-[MIT license](LICENSE)
+[MIT license for the code](LICENSE) · [Exercise credits and terms](benchmarks/university#sources)

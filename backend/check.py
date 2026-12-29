@@ -4,8 +4,7 @@ import argparse
 import json
 import sys
 
-from counterexample import check_result
-from inference_engine import HybridProver
+from counterexample import decide
 from logic_parser import FormulaError
 
 
@@ -22,8 +21,7 @@ def main():
     )
     args = parser.parse_args()
     try:
-        resolution = HybridProver().prove(args.axiom, args.goal)
-        result = check_result(resolution, args.axiom, args.goal)
+        result = decide(args.axiom, args.goal)
     except FormulaError as error:
         parser.error(f"{error.field or 'problem'}: {error}")
 

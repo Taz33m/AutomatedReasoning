@@ -7,8 +7,8 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from counterexample import check_result
-from inference_engine import MAX_ITERATIONS, HybridProver, InferenceEngine
+from counterexample import decide
+from inference_engine import MAX_ITERATIONS
 from logic_parser import FormulaError, LogicParser, SizeLimit
 from verify_model import evaluate_model
 
@@ -54,15 +54,9 @@ def prove():
             f"Use an iteration limit from 1 to {MAX_ITERATIONS}.",
             field="max_iterations",
         )
-    if strategy == "hybrid":
-        result = HybridProver().prove(axioms, hypothesis, limit)
-    else:
-        engine = InferenceEngine(strategy)
-        engine.max_iterations = limit
-        engine.prove(axioms, hypothesis)
-        result = engine.result()
+    result = decide(axioms, hypothesis, strategy, limit, counterexamples=check)
     result["steps"] = [step.as_dict() for step in result["steps"]]
-    return jsonify(check_result(result, axioms, hypothesis) if check else result)
+    return jsonify(result)
 
 
 @app.post("/api/evaluate")

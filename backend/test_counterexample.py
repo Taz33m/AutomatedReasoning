@@ -70,6 +70,32 @@ class CounterexampleTests(unittest.TestCase):
         self.assertEqual((rejected.returncode, rejected.stdout), (1, ""))
         self.assertEqual(run("P(", "Q").returncode, 2)
 
+    def test_equalities_are_not_assignable_predicates(self):
+        for axioms, goal in [
+            ([], "A = B"),
+            ([], "A ≠ B"),
+            (["f(A) = f(B)"], "A = B"),
+            (["A = B"], "P(A) iff not P(B)"),
+            (["A = A"], "forall x x = A"),
+            (["A = B", "B != C"], "A = C"),
+        ]:
+            with self.subTest(axioms=axioms, goal=goal):
+                result = self.check(axioms, goal)
+                self.assertEqual(result["resolution_reason"], "not_run")
+                report = result["counterexample"]
+                self.assertTrue(verify_model(**report))
+                model = report["model"]
+                self.assertNotIn("=", [t["name"] for t in model["predicates"]])
+                model["predicates"].append(
+                    {"name": "=", "arity": 2, "values": [True] * model["size"] ** 2}
+                )
+                self.assertFalse(verify_model(**report))
+
+        report = self.check(["A != B", "B != C", "A != C"], "false")["counterexample"]
+        self.assertEqual(report["model"]["size"], 3)
+        report["model"]["constants"]["A"] = report["model"]["constants"]["B"]
+        self.assertFalse(verify_model(**report))
+
     def test_edit(self):
         report = self.check([EACH], SHARED)["counterexample"]
         table = report["model"]["predicates"][0]
@@ -91,11 +117,14 @@ class CounterexampleTests(unittest.TestCase):
         )
 
     def test_bounds_do_not_decide_a_question(self):
-        # Three distinct pairs of truth values force at least three objects.
+        # A three-object witness fits now. A fourth distinct truth pair does not.
         needs_three = ["P(A)", "not P(B)", "not P(C)", "Q(B)", "not Q(C)"]
+        result = self.check(needs_three, "false")
+        self.assertEqual(result["counterexample"]["model"]["size"], 3)
+        needs_four = [*needs_three, "Q(A)", "P(D)", "not Q(D)"]
         huge = "R(" + ",".join(["x"] * 60) + ")"
         cases = [
-            (needs_three, "false", "bounded"),
+            (needs_four, "false", "bounded"),
             (["P(A)", "not P(B)"], huge, "table_limit"),
             ([" iff ".join(["P"] * 80)], "Q", "work_limit"),
         ]

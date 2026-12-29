@@ -175,7 +175,7 @@ export default function Counterexample({
       <div className="model-body" aria-busy={pending}>
         <div className="domain">
           <strong>Domain</strong>
-          <code>{model.size === 1 ? '{0}' : '{0, 1}'}</code>
+          <code>{'{' + Array.from({ length: model.size }, (_, i) => i).join(', ') + '}'}</code>
           {Object.entries(model.constants).map(([name, id]) => (
             <code key={name}>
               {name} = {id}
@@ -220,7 +220,12 @@ export default function Counterexample({
         </div>
       </div>
       <details className="model-log">
-        <summary>Original search · {proof.statistics.clauses_generated} clauses generated</summary>
+        <summary>
+          Original search ·{' '}
+          {proof.statistics.clauses_generated === 0
+            ? 'Model found before resolution'
+            : proof.statistics.clauses_generated + ' clauses generated'}
+        </summary>
         <pre className="trace">{proof.trace}</pre>
       </details>
     </>

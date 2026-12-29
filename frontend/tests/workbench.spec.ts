@@ -8,7 +8,10 @@ async function launch(page: Page) {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Counterexample' })).toBeVisible()
   await button(page, 'Examples').click()
-  await page.getByRole('dialog').getByRole('button', { name: /Socrates/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Socrates/ })
+    .click()
   await expect(proved(page)).toBeVisible()
 }
 
@@ -186,7 +189,45 @@ test('failed edits keep the last checked model, and larger domains stay open', a
   await field(page, 'Axiom 1').fill('P(A) and not P(B) and not P(C) and Q(B) and not Q(C)')
   await field(page, 'Hypothesis').fill('false')
   await button(page, 'Run proof').click()
+  await expect(page.locator('.domain')).toContainText('{0, 1, 2}')
+  await field(page, 'Axiom 1').fill(
+    'P(A) and not P(B) and not P(C) and Q(B) and not Q(C) and Q(A) and P(D) and not Q(D)',
+  )
+  await button(page, 'Run proof').click()
   await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
   await expect(page.getByText(/Larger domains remain open/)).toBeVisible()
   await expect(button(page, 'Save JSON')).toHaveCount(0)
+})
+
+test('substitute equals, then remove the identity and inspect the counterexample', async ({
+  page,
+}) => {
+  await launch(page)
+  await button(page, 'Examples').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Two names/ })
+    .click()
+  await page
+    .getByRole('button', { name: /Equality rule/ })
+    .first()
+    .click()
+  await expect(page.getByText('Built-in equality rule')).toBeVisible()
+  await expect(page.getByText(/Substitution in Signed/)).toBeVisible()
+  await field(page, 'Axiom 1').fill('Ada != Editor')
+  await button(page, 'Run proof').click()
+  await expect(page.locator('.domain')).toContainText('Ada = 0')
+  await expect(page.locator('.domain')).toContainText('Editor = 1')
+  await expect(button(page, 'Signed(0)')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Signed(1)')).toHaveAttribute('aria-pressed', 'false')
+  await page.setViewportSize({ width: 320, height: 820 })
+  await button(page, 'Examples').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Two roles/ })
+    .click()
+  await expect(page.locator('.domain')).toContainText('{0, 1, 2}')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await button(page, 'Host(0)').click()
+  await expect(page.getByText('Edited model')).toBeVisible()
 })

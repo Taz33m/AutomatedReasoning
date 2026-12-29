@@ -1,0 +1,66 @@
+[
+  {
+    "id": "distinguish-01",
+    "axioms": [],
+    "hypothesis": "(J(A)) iff (K(A))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-02",
+    "axioms": [],
+    "hypothesis": "(exists x J(x)) iff (J(M))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-03",
+    "axioms": [],
+    "hypothesis": "(forall x R(x,x)) iff (exists x R(x,x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-04",
+    "axioms": [],
+    "hypothesis": "((exists x P(x)) implies Q(C)) iff (exists x (P(x) implies Q(C)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-05",
+    "axioms": [],
+    "hypothesis": "(forall x (P(x) implies not Q(x))) iff (exists x (P(x) and not Q(x)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-06",
+    "axioms": [],
+    "hypothesis": "(exists x (P(x) and Q(x))) iff (exists x (P(x) implies Q(x)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-07",
+    "axioms": [],
+    "hypothesis": "(forall x (P(x) implies Q(x))) iff (forall x (P(x) and Q(x)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-08",
+    "axioms": [],
+    "hypothesis": "(forall x exists y R(x,y)) iff (exists x forall y R(x,y))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "distinguish-09",
+    "axioms": [],
+    "hypothesis": "(forall x exists y R(x,y)) iff (forall x exists y R(y,x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "identity-D",
+    "axioms": [
+      "exists x (F(x) and (forall y (F(y) implies x = y)))",
+      "exists x (G(x) and (forall y (G(y) implies x = y)))",
+      "forall x (not F(x) or not G(x))"
+    ],
+    "hypothesis": "exists x exists y (x != y and (forall z ((F(z) or G(z)) implies (x = z or y = z))))",
+    "expected": "proved"
+  }
+]

@@ -1,0 +1,239 @@
+[
+  {
+    "id": "joint-01",
+    "axioms": [
+      "M(A)",
+      "not N(A)",
+      "P(A)",
+      "not Q(A)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-02",
+    "axioms": [
+      "L(E,E)",
+      "L(E,G)",
+      "not L(G,E)",
+      "not L(G,G)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-03",
+    "axioms": [
+      "not (M(A) and (exists x A(x)))",
+      "(M(A) or F(A))",
+      "forall x (F(x) implies A(x))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-04",
+    "axioms": [
+      "(M(A) or M(B))",
+      "(M(A) implies (forall x (not M(x))))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-05",
+    "axioms": [
+      "forall y G(y)",
+      "forall x (G(x) implies H(x))",
+      "exists y (not I(y))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-06",
+    "axioms": [
+      "exists x (B(x) or A(x))",
+      "forall x (not C(x))",
+      "forall x ((A(x) and B(x)) implies C(x))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-07",
+    "axioms": [
+      "exists x X(x)",
+      "exists x Y(x)",
+      "forall x (X(x) iff (not Y(x)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-08",
+    "axioms": [
+      "forall x (P(x) or Q(x))",
+      "exists x (not (Q(x) and P(x)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-09",
+    "axioms": [
+      "exists z (N(z) and O(z,z))",
+      "forall x (forall y (O(x,y) implies O(y,x)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-10",
+    "axioms": [
+      "not (exists x (forall y R(x,y)))",
+      "forall x (exists y R(x,y))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-11",
+    "axioms": [
+      "not R(A,A)",
+      "forall x ((x = A) or R(x,A))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-12",
+    "axioms": [
+      "forall x (forall y (forall z (((x = y) or (y = z)) or (x = z))))",
+      "exists x (exists y (not (x = y)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "joint-13",
+    "axioms": [
+      "exists x (exists y ((Z(x) and Z(y)) and (x = y)))",
+      "not Z(D)",
+      "(D = E)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-01",
+    "axioms": [
+      "forall x (A(x) implies B(x))"
+    ],
+    "hypothesis": "exists x B(x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-02",
+    "axioms": [
+      "forall x (R(x) implies D(x))",
+      "forall x (R(x) implies F(x))"
+    ],
+    "hypothesis": "exists x (D(x) and F(x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-03",
+    "axioms": [
+      "exists x (P(x) implies Q(x))"
+    ],
+    "hypothesis": "exists x P(x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-04",
+    "axioms": [
+      "((N(A) and N(B)) and N(C))"
+    ],
+    "hypothesis": "forall x N(x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-05",
+    "axioms": [
+      "R(D,E)",
+      "exists x R(x,D)"
+    ],
+    "hypothesis": "R(E,D)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-06",
+    "axioms": [
+      "exists x (E(x) and F(x))",
+      "((exists x F(x)) implies (exists x G(x)))"
+    ],
+    "hypothesis": "exists x (E(x) and G(x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-07",
+    "axioms": [
+      "forall x O(x,C)",
+      "forall x O(C,x)"
+    ],
+    "hypothesis": "forall x O(x,x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-08",
+    "axioms": [
+      "exists x (J(x) and K(x))",
+      "exists x (not K(x))",
+      "exists x (not J(x))"
+    ],
+    "hypothesis": "exists x ((not J(x)) and (not K(x)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-09",
+    "axioms": [
+      "(L(A,B) implies (forall x L(x,B)))",
+      "exists x L(x,B)"
+    ],
+    "hypothesis": "L(B,B)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "invalid-10",
+    "axioms": [
+      "forall x (D(x) implies (exists y T(y,x)))"
+    ],
+    "hypothesis": "exists y (exists z (not (y = z)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "unique-01",
+    "axioms": [],
+    "hypothesis": "((exists x ((F(x) and (forall y (F(y) implies (x = y)))) and (x = N))) iff (F(N) and (forall y (F(y) implies (N = y)))))",
+    "expected": "proved"
+  },
+  {
+    "id": "unique-02",
+    "axioms": [],
+    "hypothesis": "(((exists x F(x)) and (forall x (forall y ((F(x) and F(y)) implies (x = y))))) iff (exists x (F(x) and (forall y (F(y) implies (x = y))))))",
+    "expected": "proved"
+  },
+  {
+    "id": "unique-03",
+    "axioms": [],
+    "hypothesis": "(((exists x F(x)) and (forall x (forall y ((F(x) and F(y)) implies (x = y))))) iff (exists x (forall y (F(y) iff (x = y)))))",
+    "expected": "proved"
+  },
+  {
+    "id": "unique-04",
+    "axioms": [],
+    "hypothesis": "((exists x (F(x) and (forall y (F(y) implies (x = y))))) iff (exists x (forall y (F(y) iff (x = y)))))",
+    "expected": "proved"
+  }
+]

@@ -4,7 +4,15 @@ from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
 from time import monotonic
 
-from logic_parser import Clause, FormulaError, Grammar, LogicParser, SizeLimit, Term
+from logic_parser import (
+    Clause,
+    FormulaError,
+    Grammar,
+    Literal,
+    LogicParser,
+    SizeLimit,
+    Term,
+)
 from unification import Unification
 
 STRATEGIES = ("unit_preference", "size_weight", "breadth_first", "set_of_support")
@@ -52,6 +60,8 @@ class ProofStep:
     def __str__(self):
         if self.operation == "axiom":
             return f"Axiom {self.axiom_index + 1} ({self.source}) → {self.clause}"
+        if self.operation == "identity":
+            return f"Identity ({self.source}) → {self.clause}"
         if self.operation == "negated_goal":
             return f"Negated hypothesis ¬({self.source}) → {self.clause}"
         parents = str(self.parent1_idx + 1)
@@ -92,13 +102,66 @@ def parse_problem(axioms: list[str], hypothesis: str):
     return formulas, arities, constants
 
 
+def identity_rules(arities):
+    """The equivalence and congruence axioms for the problem's signature."""
+    x, y, z = (Term("var", s) for s in "xyz")
+
+    def eq(a, b):
+        return Literal("=", (a, b))
+
+    def rule(name, *literals):
+        return ProofStep(Clause(literals), "identity", source=name)
+
+    yield rule("Reflexivity", eq(x, x))
+    yield rule("Symmetry", eq(x, y).negate(), eq(y, x))
+    yield rule("Transitivity", eq(x, y).negate(), eq(y, z).negate(), eq(x, z))
+    for name, arity in arities.items():
+        args = [Term("var", f"u{i}") for i in range(arity)]
+        for i in range(arity):
+            first = tuple(args[:i] + [x] + args[i + 1 :])
+            second = tuple(args[:i] + [y] + args[i + 1 :])
+            if name[0].isupper():
+                consequence = (Literal(name, first, True), Literal(name, second))
+            else:
+                consequence = (
+                    eq(Term("func", name, first), Term("func", name, second)),
+                )
+            yield rule(
+                f"Substitution in {name}, argument {i + 1}",
+                eq(x, y).negate(),
+                *consequence,
+            )
+
+
+CASE = Literal("$case", ())
+
+
+def split_equivalence(parser, formula):
+    """Negating a closed equivalence requires one side true and the other false.
+
+    A fresh proposition selects the direction. Resolve its two unit consequences
+    only at the end, keeping both derivations in the same replayable proof.
+    """
+    _, left, right = formula
+    for guard, positive, negative in (
+        (CASE.negate(), left, right),
+        (CASE, right, left),
+    ):
+        for node, negative_sign in ((positive, False), (negative, True)):
+            for clause in parser.convert(node, negate=negative_sign):
+                yield Clause((*clause.literals, guard))
+
+
 def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
-    formulas, _, _ = parse_problem(axioms, hypothesis)
+    formulas, arities, _ = parse_problem(axioms, hypothesis)
     parser = LogicParser()
     seeds = []
     for i, formula in enumerate(formulas):
         goal = i == len(axioms)
-        clauses = parser.convert(formula, negate=goal)
+        if goal and formula[0] == "iff":
+            clauses = split_equivalence(parser, formula)
+        else:
+            clauses = parser.convert(formula, negate=goal)
         for clause in clauses:
             seeds.append(
                 ProofStep(
@@ -111,11 +174,21 @@ def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
             )
         if len(seeds) > MAX_CLAUSES:
             raise SizeLimit
+    if any(lit.predicate == "=" for step in seeds for lit in step.clause.literals):
+        for rule in identity_rules(arities):
+            if len(seeds) >= MAX_CLAUSES:
+                raise SizeLimit
+            seeds.append(rule)
     return seeds
 
 
 def resolve(first: Clause, second: Clause, i: int, j: int):
     """Resolve one complementary pair at a time, after making scopes disjoint."""
+    if (len(first.literals) > 1 or len(second.literals) > 1) and (
+        (CASE in first.literals and CASE.negate() in second.literals)
+        or (CASE.negate() in first.literals and CASE in second.literals)
+    ):
+        return
     left, right, renaming = Unification.standardize_apart(
         first.literals, second.literals
     )
@@ -186,6 +259,7 @@ class InferenceEngine:
     def _reset(self):
         self.proof_steps: list[ProofStep] = []
         self._seen: set[Clause] = set()
+        self._facts: set[Literal] = set()
         self._queue: list[tuple[int, int]] = []
         self._units: dict[tuple[str, bool], list[int]] = {}
         self.iteration_count = 0
@@ -211,10 +285,25 @@ class InferenceEngine:
 
     def _priority(self, step: ProofStep):
         if self.heuristic == "unit_preference":
-            return int(len(step.clause.literals) != 1)
+            # Defer deeply nested terms so that generating f(f(...)) units
+            # cannot permanently starve the non-unit clauses.
+            body = [lit for lit in step.clause.literals if lit.predicate != "$case"]
+            if any(t.depth > 2 for lit in body for t in lit.terms):
+                return 2
+            if len(body) <= 1:
+                return 0
+            # Prefer concrete, unconditional facts to general rules.
+            if (
+                len(body) == len(step.clause.literals)
+                and not step.clause.get_variables()
+            ):
+                return 1
+            return 2
         if self.heuristic == "size_weight":
             return sum(
-                1 + sum(t.weight for t in lit.terms) for lit in step.clause.literals
+                1 + sum(t.weight for t in lit.terms)
+                for lit in step.clause.literals
+                if lit.predicate != "$case"
             )
         if self.heuristic == "set_of_support":
             return int(not step.support)
@@ -227,7 +316,13 @@ class InferenceEngine:
     def _add(self, step: ProofStep):
         self._check_time()
         clause = step.clause
-        if clause.tautological():
+        if self._facts.intersection(clause.literals):
+            return None
+        reflexive = any(
+            lit.predicate == "=" and not lit.negated and lit.terms[0] == lit.terms[1]
+            for lit in clause.literals
+        )
+        if clause.tautological() or (reflexive and step.operation != "identity"):
             return None
         # Normalize names for deduplication only. Keep original names in the
         # trace so that substitutions can be replayed against parent clauses.
@@ -253,12 +348,16 @@ class InferenceEngine:
         # Close complementary unit clauses immediately, even when one would
         # otherwise wait behind many larger clauses in a breadth-first queue.
         if len(clause.literals) == 1:
-            literal = clause.literals[0]
+            self._facts.add(clause.literals[0])
+        body = [lit for lit in clause.literals if lit.predicate != "$case"]
+        if len(body) <= 1:
+            literal = (body or clause.literals)[0]
             for other in self._units.get((literal.predicate, not literal.negated), []):
-                for empty in resolve(
+                for consequence in resolve(
                     self.proof_steps[other].clause, clause, other, index
                 ):
-                    return self._add(empty)
+                    if reason := self._add(consequence):
+                        return reason
             self._units.setdefault((literal.predicate, literal.negated), []).append(
                 index
             )
@@ -272,7 +371,9 @@ class InferenceEngine:
         # Only pair a given clause with active (already selected) clauses,
         # including a fresh copy of itself. For set of support, start with
         # axioms active, then allow unrestricted search if support runs out.
-        active = []
+        active = [
+            i for i, s in enumerate(self.proof_steps) if s.operation == "identity"
+        ]
         if self.heuristic == "set_of_support":
             active = [i for i, s in enumerate(self.proof_steps) if not s.support]
         while self._queue:
@@ -282,6 +383,14 @@ class InferenceEngine:
             self.iteration_count += 1
             _, i = heappop(self._queue)
             current = self.proof_steps[i]
+            if len(current.clause.literals) > 1 and self._facts.intersection(
+                current.clause.literals
+            ):
+                continue
+            if current.operation == "identity":
+                # Background rules only interact with the problem. Combining
+                # them with one another can exhaust the budget on identities.
+                continue
             for step in factor(current.clause, i):
                 if reason := self._add(step):
                     return reason
@@ -311,6 +420,13 @@ class InferenceEngine:
 
     def get_proof_trace(self):
         lines = [f"{self.status.upper()} · {self.heuristic}", MESSAGES[self.reason], ""]
+        if any(
+            CASE in s.clause.literals or CASE.negate() in s.clause.literals
+            for s in self.proof_steps
+        ):
+            lines.append(
+                "$case chooses left true, right false. Its negation chooses the reverse."
+            )
         lines.extend(f"{i}. {step}" for i, step in enumerate(self.proof_steps, 1))
         lines.append(
             f"\n{self.iteration_count} iterations · {self.generated} clauses generated"

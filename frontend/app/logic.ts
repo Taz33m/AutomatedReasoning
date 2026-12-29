@@ -1,6 +1,6 @@
 export const strategies = {
   hybrid: ['Hybrid', 'Try another strategy if a search limit interrupts the proof.'],
-  unit_preference: ['Unit preference', 'Select clauses with one literal first.'],
+  unit_preference: ['Unit preference', 'Prefer shallow unit clauses, then concrete facts.'],
   size_weight: ['Size weight', 'Prioritize smaller clauses and simpler terms.'],
   breadth_first: ['Breadth first', 'Process clauses in the order they were generated.'],
   set_of_support: [
@@ -12,7 +12,7 @@ export type Strategy = keyof typeof strategies
 export type Problem = { axioms: string[]; hypothesis: string }
 export type Step = {
   clause: string
-  operation: 'axiom' | 'negated_goal' | 'resolution' | 'factoring'
+  operation: 'axiom' | 'identity' | 'negated_goal' | 'resolution' | 'factoring'
   parent1: number | null
   parent2: number | null
   substitutions: Record<string, string>
@@ -25,7 +25,7 @@ export type Step = {
 export type Table<T> = { name: string; arity: number; values: T[] }
 export type Certificate = Problem & {
   model: {
-    size: 1 | 2
+    size: 1 | 2 | 3
     constants: Record<string, number>
     predicates: Table<boolean>[]
     functions: Table<number>[]

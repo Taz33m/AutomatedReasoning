@@ -1,12 +1,16 @@
 """Regression checks for syntax, proof certificates, search bounds and HTTP."""
 
+import json
 import unittest
 from itertools import product
+from pathlib import Path
 
 from api import app
+from counterexample import decide
 from inference_engine import STRATEGIES, HybridProver, InferenceEngine
 from logic_parser import Clause, FormulaError, Literal, LogicParser, Term
 from unification import Unification
+from verify_model import verify_model
 
 
 class SyntaxTests(unittest.TestCase):
@@ -78,7 +82,7 @@ class SearchTests(unittest.TestCase):
         needed = {len(steps) - 1}
         for i, step in reversed(list(enumerate(steps))):
             self.assertIn(i, needed)
-            if step.operation in ("axiom", "negated_goal"):
+            if step.operation in ("axiom", "negated_goal", "identity"):
                 self.assertIsNone(step.parent1_idx)
                 continue
             self.assertTrue(0 <= step.parent1_idx < i)
@@ -115,6 +119,51 @@ class SearchTests(unittest.TestCase):
                 Clause(remaining).substitute(step.substitutions), step.clause
             )
 
+    def test_university_benchmark(self):
+        root = Path(__file__).resolve().parents[1] / "benchmarks/university"
+        for group, count in [
+            ("development", 32),
+            ("holdout", 27),
+            ("yale", 4),
+            ("challenge", 10),
+            ("final", 23),
+        ]:
+            rows = json.loads((root / f"{group}.json").read_text())
+            self.assertEqual(len(rows), count)
+            for row in rows:
+                with self.subTest(exercise=row["id"]):
+                    result = decide(row["axioms"], row["hypothesis"])
+                    self.assertEqual(result["status"], row["expected"])
+                    if result["proved"]:
+                        self.check_replay(result["steps"])
+                    else:
+                        model = result["counterexample"]["model"]
+                        self.assertTrue(
+                            verify_model(row["axioms"], row["hypothesis"], model)
+                        )
+
+    def test_identity_proofs_and_case_split(self):
+        for axioms, goal in [
+            (["A = B", "R(A,B)"], "R(B,A)"),
+            (["A = B", "B = C"], "C = A"),
+            (["A = B"], "f(g(A)) = f(g(B))"),
+            (["P(A)", "not P(B)"], "A != B"),
+            ([], "(A = B) iff (B = A)"),
+            ([], "A = A"),
+        ]:
+            with self.subTest(goal=goal):
+                result = decide(axioms, goal)
+                self.assertTrue(result["proved"], result["reason"])
+                self.check_replay(result["steps"])
+                self.assertTrue(any(s.operation == "identity" for s in result["steps"]))
+        # Direct instantiation needs only the source and the negated goal.
+        direct = decide(["forall x f(x) = x"], "f(A) = A")
+        self.assertEqual(len(direct["steps"]), 3)
+        self.check_replay(direct["steps"])
+        for goal in ["A = B = C", "A == B", "A =", "x != P(A)", "P($case)"]:
+            with self.subTest(goal=goal), self.assertRaises(FormulaError):
+                decide([], goal)
+
     def test_every_example_with_every_strategy(self):
         examples = app.test_client().get("/api/examples").json["examples"]
         for strategy in STRATEGIES:
@@ -124,7 +173,8 @@ class SearchTests(unittest.TestCase):
                     proved, _, steps = engine.prove(ex["axioms"], ex["hypothesis"])
                     self.assertEqual(
                         proved,
-                        ex["name"] not in ("Missing premise", "Who trusts whom?"),
+                        ex["name"]
+                        not in ("Missing premise", "Who trusts whom?", "Two roles"),
                     )
                     if proved:
                         self.check_replay(steps)

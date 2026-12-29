@@ -2,9 +2,15 @@
 
 from itertools import product
 
-from inference_engine import MAX_CLAUSES, parse_problem
+from inference_engine import (
+    MAX_CLAUSES,
+    MAX_ITERATIONS,
+    HybridProver,
+    InferenceEngine,
+    parse_problem,
+)
 from logic_parser import LogicParser, SizeLimit
-from verify_model import MAX_ENTRIES, verify_model
+from verify_model import DOMAIN_SIZES, MAX_ENTRIES, verify_model
 
 MAX_WORK = 100_000
 
@@ -34,6 +40,8 @@ class Search:
         if kind == "var":
             return env[name]
         point = tuple(self.read(a.type, a.name, a.args, env) for a in args)
+        if name == "=":
+            return point[0] == point[1]
         return self.cells[kind, name, point]
 
     def satisfies(self):
@@ -94,7 +102,7 @@ def find_counterexample(axioms, hypothesis):
             clauses.extend(parser.convert(formula, negate=i == len(axioms)))
             if len(clauses) > MAX_CLAUSES:
                 raise SearchLimit
-        for size in (1, 2):
+        for size in DOMAIN_SIZES:
             if len(constants) + sum(size**n for n in arities.values()) > MAX_ENTRIES:
                 return None, "table_limit"
             search = Search(clauses, size)
@@ -112,14 +120,56 @@ STOP = {
     "work_limit": "The counterexample search reached its work limit.",
     "table_limit": "The model tables would exceed 128 entries.",
     "unverified": "A candidate failed verification. No counterexample is certified.",
-    "bounded": "No counterexample found with one or two objects. Larger domains remain open.",
+    "bounded": "No counterexample found with up to three objects. Larger domains remain open.",
 }
 
 
-def check_result(result, axioms, hypothesis):
-    if result["status"] != "unknown":
+def decide(
+    axioms, hypothesis, strategy="hybrid", limit=MAX_ITERATIONS, *, counterexamples=True
+):
+    """Use model search first for identities, whose closure can be expensive."""
+    engine = None if strategy == "hybrid" else InferenceEngine(strategy)
+    checked = None
+    if (
+        counterexamples
+        and isinstance(axioms, list)
+        and any(
+            isinstance(s, str) and ("=" in s or "≠" in s) for s in [*axioms, hypothesis]
+        )
+    ):
+        checked = find_counterexample(axioms, hypothesis)
+        if checked[0] is not None:
+            return with_model(
+                {
+                    "proved": False,
+                    "strategy": strategy,
+                    "reason": "not_run",
+                    "steps": [],
+                    "statistics": {
+                        "iterations": 0,
+                        "clauses_generated": 0,
+                        "max_clause_size": 0,
+                    },
+                },
+                axioms,
+                hypothesis,
+                checked,
+            )
+    if engine is None:
+        result = HybridProver().prove(axioms, hypothesis, limit)
+    else:
+        engine.max_iterations = limit
+        engine.prove(axioms, hypothesis)
+        result = engine.result()
+    if not counterexamples or result["proved"]:
         return result
-    model, outcome = find_counterexample(axioms, hypothesis)
+    return with_model(
+        result, axioms, hypothesis, checked or find_counterexample(axioms, hypothesis)
+    )
+
+
+def with_model(result, axioms, hypothesis, checked):
+    model, outcome = checked
     result["model_search"] = outcome
     if model is None:
         note = STOP[outcome]

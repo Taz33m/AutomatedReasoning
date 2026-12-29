@@ -1,0 +1,172 @@
+[
+  {
+    "id": "derive-01",
+    "axioms": [],
+    "hypothesis": "(forall x F(x)) implies (forall y (F(y) and F(y)))",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-02",
+    "axioms": [
+      "forall x (A(x) implies B(x))",
+      "exists x A(x)"
+    ],
+    "hypothesis": "exists x B(x)",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-03",
+    "axioms": [
+      "forall x (M(x) iff N(x))",
+      "M(A) and (exists x R(x,A))"
+    ],
+    "hypothesis": "exists x N(x)",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-04",
+    "axioms": [
+      "forall x forall y G(x,y)"
+    ],
+    "hypothesis": "exists x G(x,x)",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-05",
+    "axioms": [],
+    "hypothesis": "(forall x R(x,x)) implies (exists x exists y R(x,y))",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-06",
+    "axioms": [],
+    "hypothesis": "forall y exists x (Q(y) implies Q(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-07",
+    "axioms": [
+      "N(A) implies (forall x (M(x) iff M(A)))",
+      "M(A)",
+      "not M(B)"
+    ],
+    "hypothesis": "not N(A)",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-08",
+    "axioms": [
+      "forall x forall y (G(x,y) implies G(y,x))"
+    ],
+    "hypothesis": "forall x forall y (G(x,y) iff G(y,x))",
+    "expected": "proved"
+  },
+  {
+    "id": "derive-09",
+    "axioms": [
+      "forall x (not M(x) or L(J,x))",
+      "forall x (B(x) implies L(J,x))",
+      "forall x (M(x) or B(x))"
+    ],
+    "hypothesis": "forall x L(J,x)",
+    "expected": "proved"
+  },
+  {
+    "id": "contingent-01-true",
+    "axioms": [
+      "D(A) and D(B)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-01-false",
+    "axioms": [],
+    "hypothesis": "D(A) and D(B)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-02-true",
+    "axioms": [
+      "exists x T(x,H)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-02-false",
+    "axioms": [],
+    "hypothesis": "exists x T(x,H)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-03-true",
+    "axioms": [
+      "P(M) and not (forall x P(x))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-03-false",
+    "axioms": [],
+    "hypothesis": "P(M) and not (forall x P(x))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-04-true",
+    "axioms": [
+      "(forall z J(z)) iff (exists y J(y))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-04-false",
+    "axioms": [],
+    "hypothesis": "(forall z J(z)) iff (exists y J(y))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-05-true",
+    "axioms": [
+      "forall x (W(x,M,N) or (exists y L(x,y)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-05-false",
+    "axioms": [],
+    "hypothesis": "forall x (W(x,M,N) or (exists y L(x,y)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-06-true",
+    "axioms": [
+      "exists x (G(x) implies (forall y M(y)))"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-06-false",
+    "axioms": [],
+    "hypothesis": "exists x (G(x) implies (forall y M(y)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-07-true",
+    "axioms": [
+      "exists x (x = H and x = I)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  },
+  {
+    "id": "contingent-07-false",
+    "axioms": [],
+    "hypothesis": "exists x (x = H and x = I)",
+    "expected": "counterexample"
+  }
+]

@@ -1,0 +1,84 @@
+"""Score a checkout through the local Flask test client. No network or server."""
+
+import argparse
+import csv
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from time import perf_counter
+
+HERE = Path(__file__).resolve().parent
+SETS = {"development": 32, "holdout": 27, "yale": 4, "challenge": 10, "final": 23}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--checkout", type=Path, default=HERE.parents[1])
+    p.add_argument(
+        "--csv", action="store_true", help="Write per-case results to stdout"
+    )
+    args = p.parse_args()
+    sys.path.insert(0, str(args.checkout.resolve() / "backend"))
+    from api import app
+    from verify_model import verify_model
+
+    client = app.test_client()
+    rows, seen = [], set()
+    for group, count in SETS.items():
+        problems = json.loads((HERE / f"{group}.json").read_text())
+        if len(problems) != count:
+            raise ValueError(f"{group} should have {count} cases")
+        for case in problems:
+            key = case["id"]
+            if key in seen:
+                raise ValueError(f"Duplicate case {key}")
+            seen.add(key)
+            data = {k: case[k] for k in ("axioms", "hypothesis")}
+            start = perf_counter()
+            response = client.post("/api/prove", json={**data, "counterexamples": True})
+            ms = round((perf_counter() - start) * 1000, 3)
+            result = response.get_json(silent=True) or {}
+            status = result.get("status", "error")
+            if status == "counterexample":
+                report = result["counterexample"]
+                if not verify_model(**data, model=report["model"]) or any(
+                    report[k] != v for k, v in data.items()
+                ):
+                    status = "bad_certificate"
+            if status == "proved" and (
+                not result["steps"] or result["steps"][-1]["clause"] != "□"
+            ):
+                status = "bad_proof"
+            rows.append(
+                {
+                    "group": group,
+                    "id": key,
+                    "expected": case["expected"],
+                    "actual": status,
+                    "reason": result.get("reason", result.get("error", "")),
+                    "ms": ms,
+                    "match": response.status_code == 200 and status == case["expected"],
+                }
+            )
+    if args.csv:
+        writer = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    else:
+        for row in rows:
+            if not row["match"]:
+                print(row["id"], row["actual"], row["reason"])
+        for group in [*SETS, "total"]:
+            selected = [r for r in rows if group == "total" or r["group"] == group]
+            matches = sum(r["match"] for r in selected)
+            print(
+                group,
+                f"{matches}/{len(selected)}",
+                dict(Counter(r["actual"] for r in selected)),
+            )
+    return int(not all(r["match"] for r in rows))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

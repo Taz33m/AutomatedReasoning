@@ -67,6 +67,9 @@ class Literal:
         object.__setattr__(self, "terms", tuple(self.terms))
 
     def __str__(self):
+        if self.predicate == "=":
+            op = "≠" if self.negated else "="
+            return f"{self.terms[0]} {op} {self.terms[1]}"
         args = f"({', '.join(map(str, self.terms))})" if self.terms else ""
         return ("¬" if self.negated else "") + self.predicate + args
 
@@ -127,6 +130,7 @@ ALIASES = {
     "∧": "and",
     "∨": "or",
     "¬": "not",
+    "≠": "!=",
     "→": "implies",
     "⊃": "implies",
     "->": "implies",
@@ -135,7 +139,7 @@ ALIASES = {
     "⊤": "true",
     "⊥": "false",
 }
-TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9_]*|<->|->|.", re.DOTALL)
+TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9_]*|<->|->|!=|.", re.DOTALL)
 PRECEDENCE = {"iff": 1, "implies": 2, "or": 3, "and": 4}
 KEYWORDS = set(ALIASES.values())
 
@@ -225,6 +229,18 @@ class Grammar:
             return (op, name, body)
         if self.token in ("true", "false"):
             return (self.take(),)
+        # At formula level a bare uppercase name can be either a proposition
+        # or the left-hand constant in an identity. Look ahead before recording
+        # any predicate arity. Lowercase terms can only start an identity.
+        if self.token[:1].islower() or (
+            self.token[:1].isupper() and self.tokens[self.pos + 1][0] in ("=", "!=")
+        ):
+            left = self.term()
+            if self.token not in ("=", "!="):
+                self.error("Expected = or != after the term.")
+            unequal = self.take() == "!="
+            atom = ("atom", Literal("=", (left, self.term())))
+            return ("not", atom) if unequal else atom
         if not re.fullmatch("[A-Z][a-zA-Z0-9_]*", self.token):
             self.error(
                 "Expected an uppercase predicate, quantifier or parenthesized formula."
