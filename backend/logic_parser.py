@@ -1,628 +1,331 @@
-"""
-Logic Parser - Converts first-order logic statements to internal representation
-Supports: ∀, ∃, ∧, ∨, ¬, →, ↔
-"""
+"""Strict first-order grammar and bounded conversion to clausal form."""
+
+from __future__ import annotations
 
 import re
-from typing import List, Dict, Set, Tuple, Optional
-from dataclasses import dataclass
-from enum import Enum
+from dataclasses import dataclass, field
 
 
-class NodeType(Enum):
-    PREDICATE = "predicate"
-    AND = "and"
-    OR = "or"
-    NOT = "not"
-    IMPLIES = "implies"
-    IFF = "iff"
-    FORALL = "forall"
-    EXISTS = "exists"
-    VARIABLE = "variable"
-    CONSTANT = "constant"
-    FUNCTION = "function"
+class FormulaError(ValueError):
+    def __init__(
+        self, message: str, column: int | None = None, field: str | None = None
+    ):
+        super().__init__(message)
+        self.column = column
+        self.field = field
 
 
-@dataclass
+class SizeLimit(Exception):
+    """Stop before allocating a large term, expansion or proof."""
+
+
+@dataclass(frozen=True)
 class Term:
-    """Represents a term (variable, constant, or function)"""
-    type: str  # 'var', 'const', 'func'
+    type: str  # var, func, const
     name: str
-    args: List['Term'] = None
-    
+    args: tuple[Term, ...] = ()
+    weight: int = field(init=False, compare=False, repr=False)
+    depth: int = field(init=False, compare=False, repr=False)
+
     def __post_init__(self):
-        if self.args is None:
-            self.args = []
-    
+        weight = 1 + sum(arg.weight for arg in self.args)
+        depth = 1 + max((arg.depth for arg in self.args), default=0)
+        if weight > 256 or depth > 24:
+            raise SizeLimit
+        object.__setattr__(self, "args", tuple(self.args))
+        object.__setattr__(self, "weight", weight)
+        object.__setattr__(self, "depth", depth)
+
     def __str__(self):
-        if self.type == 'func' and self.args:
-            args_str = ', '.join(str(arg) for arg in self.args)
-            return f"{self.name}({args_str})"
-        return self.name
-    
-    def __hash__(self):
-        return hash((self.type, self.name, tuple(self.args)))
-    
-    def __eq__(self, other):
-        return (isinstance(other, Term) and 
-                self.type == other.type and 
-                self.name == other.name and 
-                self.args == other.args)
-    
-    def get_variables(self) -> Set[str]:
-        """Get all variables in this term"""
-        if self.type == 'var':
+        return (
+            f"{self.name}({', '.join(map(str, self.args))})" if self.args else self.name
+        )
+
+    def get_variables(self) -> set[str]:
+        if self.type == "var":
             return {self.name}
-        elif self.type == 'func':
-            vars_set = set()
-            for arg in self.args:
-                vars_set.update(arg.get_variables())
-            return vars_set
-        return set()
-    
-    def substitute(self, var: str, replacement: 'Term') -> 'Term':
-        """Substitute a variable with a term"""
-        if self.type == 'var' and self.name == var:
-            return replacement
-        elif self.type == 'func':
-            new_args = [arg.substitute(var, replacement) for arg in self.args]
-            return Term('func', self.name, new_args)
-        return self
+        return set().union(*(arg.get_variables() for arg in self.args))
+
+    def replace(self, mapping: dict[str, Term]) -> Term:
+        """Simultaneous substitution. In particular, renaming never cascades."""
+        if self.type == "var":
+            return mapping.get(self.name, self)
+        if not self.args:
+            return self
+        return Term(
+            self.type, self.name, tuple(arg.replace(mapping) for arg in self.args)
+        )
 
 
-@dataclass
+@dataclass(frozen=True)
 class Literal:
-    """Represents a literal (predicate or negated predicate)"""
     predicate: str
-    terms: List[Term]
+    terms: tuple[Term, ...]
     negated: bool = False
-    
+
+    def __post_init__(self):
+        object.__setattr__(self, "terms", tuple(self.terms))
+
     def __str__(self):
-        terms_str = ', '.join(str(t) for t in self.terms)
-        pred_str = f"{self.predicate}({terms_str})" if self.terms else self.predicate
-        return f"¬{pred_str}" if self.negated else pred_str
-    
-    def __hash__(self):
-        return hash((self.predicate, tuple(self.terms), self.negated))
-    
-    def __eq__(self, other):
-        return (isinstance(other, Literal) and 
-                self.predicate == other.predicate and 
-                self.terms == other.terms and 
-                self.negated == other.negated)
-    
-    def negate(self) -> 'Literal':
-        """Return the negation of this literal"""
+        args = f"({', '.join(map(str, self.terms))})" if self.terms else ""
+        return ("¬" if self.negated else "") + self.predicate + args
+
+    def negate(self) -> Literal:
         return Literal(self.predicate, self.terms, not self.negated)
-    
-    def get_variables(self) -> Set[str]:
-        """Get all variables in this literal"""
-        vars_set = set()
-        for term in self.terms:
-            vars_set.update(term.get_variables())
-        return vars_set
-    
-    def substitute(self, substitutions: Dict[str, Term]) -> 'Literal':
-        """Apply substitutions to this literal"""
-        new_terms = []
-        for term in self.terms:
-            new_term = term
-            for var, replacement in substitutions.items():
-                new_term = new_term.substitute(var, replacement)
-            new_terms.append(new_term)
-        return Literal(self.predicate, new_terms, self.negated)
+
+    def get_variables(self) -> set[str]:
+        return set().union(*(term.get_variables() for term in self.terms))
+
+    def substitute(self, mapping: dict[str, Term]) -> Literal:
+        return Literal(
+            self.predicate,
+            tuple(term.replace(mapping) for term in self.terms),
+            self.negated,
+        )
 
 
-@dataclass
+@dataclass(frozen=True)
 class Clause:
-    """Represents a clause (disjunction of literals)"""
-    literals: List[Literal]
-    
+    literals: tuple[Literal, ...]
+
+    def __post_init__(self):
+        unique = tuple(dict.fromkeys(self.literals))
+        if len(unique) > 32 or sum(t.weight for lit in unique for t in lit.terms) > 512:
+            raise SizeLimit
+        object.__setattr__(self, "literals", unique)
+
     def __str__(self):
-        if not self.literals:
-            return "□"  # Empty clause (contradiction)
-        return ' ∨ '.join(str(lit) for lit in self.literals)
-    
+        return " ∨ ".join(map(str, self.literals)) or "□"
+
     def __hash__(self):
-        return hash(tuple(sorted(self.literals, key=str)))
-    
+        return hash(frozenset(self.literals))
+
     def __eq__(self, other):
-        return isinstance(other, Clause) and set(self.literals) == set(other.literals)
-    
+        return isinstance(other, Clause) and frozenset(self.literals) == frozenset(
+            other.literals
+        )
+
     def is_empty(self) -> bool:
-        return len(self.literals) == 0
-    
-    def get_variables(self) -> Set[str]:
-        """Get all variables in this clause"""
-        vars_set = set()
-        for lit in self.literals:
-            vars_set.update(lit.get_variables())
-        return vars_set
-    
-    def substitute(self, substitutions: Dict[str, Term]) -> 'Clause':
-        """Apply substitutions to this clause"""
-        new_literals = [lit.substitute(substitutions) for lit in self.literals]
-        return Clause(new_literals)
+        return not self.literals
+
+    def tautological(self) -> bool:
+        literals = set(self.literals)
+        return any(lit.negate() in literals for lit in literals)
+
+    def get_variables(self) -> set[str]:
+        return set().union(*(lit.get_variables() for lit in self.literals))
+
+    def substitute(self, mapping: dict[str, Term]) -> Clause:
+        return Clause(tuple(lit.substitute(mapping) for lit in self.literals))
+
+
+# Tokenize left-to-right without skipping unknown input. Offsets refer to the
+# original spelling, including one-character Unicode operators.
+ALIASES = {
+    "∀": "forall",
+    "∃": "exists",
+    "∧": "and",
+    "∨": "or",
+    "¬": "not",
+    "→": "implies",
+    "⊃": "implies",
+    "->": "implies",
+    "↔": "iff",
+    "<->": "iff",
+    "⊤": "true",
+    "⊥": "false",
+}
+TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9_]*|<->|->|.", re.DOTALL)
+PRECEDENCE = {"iff": 1, "implies": 2, "or": 3, "and": 4}
+KEYWORDS = set(ALIASES.values())
+
+
+class Grammar:
+    def __init__(self, text: str):
+        if not isinstance(text, str) or not text.strip():
+            raise FormulaError("Enter a formula.", 1)
+        if len(text) > 2048:
+            raise FormulaError("Use at most 2,048 characters per formula.")
+        self.tokens = []
+        for match in TOKEN.finditer(text):
+            raw = match[0]
+            if not raw.isspace():
+                self.tokens.append((ALIASES.get(raw, raw), match.start() + 1))
+        if len(self.tokens) > 256:
+            raise FormulaError("Use at most 256 tokens per formula.")
+        self.tokens.append(("", len(text) + 1))
+        self.pos = 0
+        self.free: set[str] = set()
+        self.bound: list[str] = []
+        self.arities: dict[str, int] = {}
+
+    @property
+    def token(self):
+        return self.tokens[self.pos][0]
+
+    def error(self, message):
+        raise FormulaError(message, self.tokens[self.pos][1])
+
+    def take(self):
+        value = self.token
+        self.pos += 1
+        return value
+
+    def accept(self, value):
+        if self.token == value:
+            self.take()
+            return True
+        return False
+
+    def close(self):
+        if not self.accept(")"):
+            self.error("Expected a closing parenthesis.")
+
+    def parse(self):
+        node = self.formula()
+        if self.token:
+            self.error(
+                f"Unexpected {self.token!r}. Check the operator and parentheses."
+            )
+        # Universal closure must precede negating a goal. Negating a free x
+        # directly would turn 'prove for every x' into 'prove for some x'.
+        for name in sorted(self.free, reverse=True):
+            node = ("forall", name, node)
+        return node
+
+    def formula(self, minimum=1):
+        left = self.prefix()
+        while PRECEDENCE.get(self.token, 0) >= minimum:
+            op = self.take()
+            # Only implication associates to the right.
+            right = self.formula(PRECEDENCE[op] + (op != "implies"))
+            left = (op, left, right)
+        return left
+
+    def prefix(self):
+        if self.accept("not"):
+            return ("not", self.prefix())
+        if self.accept("("):
+            node = self.formula()
+            self.close()
+            return node
+        if self.token in ("forall", "exists"):
+            op = self.take()
+            if (
+                not re.fullmatch("[a-z][a-zA-Z0-9_]*", self.token)
+                or self.token in KEYWORDS
+            ):
+                self.error("Expected a lowercase variable after the quantifier.")
+            name = self.take()
+            self.bound.append(name)
+            self.accept(".")
+            body = self.formula()
+            self.bound.pop()
+            return (op, name, body)
+        if self.token in ("true", "false"):
+            return (self.take(),)
+        if not re.fullmatch("[A-Z][a-zA-Z0-9_]*", self.token):
+            self.error(
+                "Expected an uppercase predicate, quantifier or parenthesized formula."
+            )
+        name = self.take()
+        return ("atom", Literal(name, self.arguments(name, "predicate")))
+
+    def arguments(self, name, kind):
+        args = []
+        if self.accept("("):
+            if kind == "constant":
+                self.error("Function names start with a lowercase letter.")
+            args.append(self.term())
+            while self.accept(","):
+                args.append(self.term())
+            self.close()
+        if kind != "constant" and self.arities.setdefault(name, len(args)) != len(args):
+            self.error(f"Use the same number of arguments for {name} throughout.")
+        return tuple(args)
+
+    def term(self):
+        if (
+            not re.fullmatch("[a-zA-Z][a-zA-Z0-9_]*", self.token)
+            or self.token in KEYWORDS
+        ):
+            self.error("Expected a variable, constant or function argument.")
+        name = self.take()
+        if name[0].isupper():
+            return Term("const", name, self.arguments(name, "constant"))
+        if self.token == "(":
+            return Term("func", name, self.arguments(name, "function"))
+        if name not in self.bound:
+            self.free.add(name)
+        return Term("var", name)
 
 
 class LogicParser:
-    """Parse first-order logic statements into internal representation"""
-    
+    """Use a fresh instance per problem so Skolem symbols never alias."""
+
     def __init__(self):
-        self.var_counter = 0
-        
-    def parse(self, statement: str) -> Clause:
-        """Parse a logic statement and convert to CNF clause"""
-        # Normalize the statement
-        statement = self._normalize_statement(statement)
-        
-        # Tokenize
-        tokens = self._tokenize(statement)
-        
-        # Parse to AST
-        ast = self._parse_tokens(tokens)
-        
-        # Convert to CNF
-        cnf_clauses = self._to_cnf(ast)
-        
-        return cnf_clauses
-    
-    def _normalize_statement(self, stmt: str) -> str:
-        """Normalize statement for parsing"""
-        # Replace common symbols with standard ones
-        replacements = {
-            '∀': 'forall ',
-            '∃': 'exists ',
-            '∧': ' and ',
-            '∨': ' or ',
-            '¬': 'not ',
-            '→': ' implies ',
-            '↔': ' iff ',
-            '⊃': ' implies ',
-            '⊤': 'true',
-            '⊥': 'false',
-        }
-        
-        for old, new in replacements.items():
-            stmt = stmt.replace(old, new)
-        
-        return stmt.strip()
-    
-    def _tokenize(self, stmt: str) -> List[str]:
-        """Tokenize the statement"""
-        # Define token patterns
-        patterns = [
-            r'\bforall\b',
-            r'\bexists\b',
-            r'\band\b',
-            r'\bor\b',
-            r'\bnot\b',
-            r'\bimplies\b',
-            r'\biff\b',
-            r'\btrue\b',
-            r'\bfalse\b',
-            r'\(',
-            r'\)',
-            r',',
-            r'[A-Z][a-zA-Z0-9_]*\([^)]*\)',  # Predicates/Functions with args
-            r'[A-Z][a-zA-Z0-9_]*',  # Predicates without args
-            r'[a-z][a-zA-Z0-9_]*',  # Variables/constants
-        ]
-        
-        pattern = '|'.join(f'({p})' for p in patterns)
-        tokens = []
-        
-        for match in re.finditer(pattern, stmt):
-            token = match.group(0).strip()
-            if token:
-                tokens.append(token)
-        
-        return tokens
-    
-    def _parse_tokens(self, tokens: List[str]) -> dict:
-        """Parse tokens into AST"""
-        self.tokens = tokens
-        self.pos = 0
-        return self._parse_formula()
-    
-    def _current_token(self) -> Optional[str]:
-        """Get current token"""
-        if self.pos < len(self.tokens):
-            return self.tokens[self.pos]
-        return None
-    
-    def _consume_token(self) -> str:
-        """Consume and return current token"""
-        token = self._current_token()
-        self.pos += 1
-        return token
-    
-    def _parse_formula(self) -> dict:
-        """Parse a formula"""
-        token = self._current_token()
-        
-        if token == 'forall':
-            return self._parse_quantifier('forall')
-        elif token == 'exists':
-            return self._parse_quantifier('exists')
-        elif token == 'not':
-            self._consume_token()
-            return {'type': NodeType.NOT, 'operand': self._parse_formula()}
-        elif token == '(':
-            self._consume_token()
-            formula = self._parse_formula()
-            self._consume_token()  # consume ')'
-            
-            # Check for binary operators
-            op_token = self._current_token()
-            if op_token in ['and', 'or', 'implies', 'iff']:
-                self._consume_token()
-                right = self._parse_formula()
-                op_type = {
-                    'and': NodeType.AND,
-                    'or': NodeType.OR,
-                    'implies': NodeType.IMPLIES,
-                    'iff': NodeType.IFF
-                }[op_token]
-                return {'type': op_type, 'left': formula, 'right': right}
-            
-            return formula
-        else:
-            # Must be a predicate
-            predicate = self._parse_predicate()
-            
-            # Check for binary operators
-            op_token = self._current_token()
-            if op_token in ['and', 'or', 'implies', 'iff']:
-                self._consume_token()
-                right = self._parse_formula()
-                op_type = {
-                    'and': NodeType.AND,
-                    'or': NodeType.OR,
-                    'implies': NodeType.IMPLIES,
-                    'iff': NodeType.IFF
-                }[op_token]
-                return {'type': op_type, 'left': predicate, 'right': right}
-            
-            return predicate
-    
-    def _parse_quantifier(self, quant_type: str) -> dict:
-        """Parse a quantified formula"""
-        self._consume_token()  # consume 'forall' or 'exists'
-        var = self._consume_token()
-        formula = self._parse_formula()
-        
-        node_type = NodeType.FORALL if quant_type == 'forall' else NodeType.EXISTS
-        return {'type': node_type, 'variable': var, 'formula': formula}
-    
-    def _parse_predicate(self) -> dict:
-        """Parse a predicate"""
-        token = self._consume_token()
-        
-        # Check if it has arguments
-        if '(' in token:
-            # Parse predicate with arguments
-            match = re.match(r'([A-Z][a-zA-Z0-9_]*)\((.*)\)', token)
-            if match:
-                pred_name = match.group(1)
-                args_str = match.group(2)
-                terms = self._parse_terms(args_str)
-                return {'type': NodeType.PREDICATE, 'name': pred_name, 'terms': terms}
-        else:
-            # Predicate without arguments
-            return {'type': NodeType.PREDICATE, 'name': token, 'terms': []}
-        
-        raise ValueError(f"Invalid predicate: {token}")
-    
-    def _parse_terms(self, args_str: str) -> List[Term]:
-        """Parse terms from argument string"""
-        if not args_str.strip():
-            return []
-        
-        terms = []
-        args = [arg.strip() for arg in args_str.split(',')]
-        
-        for arg in args:
-            # Check if it's a function
-            if '(' in arg:
-                match = re.match(r'([a-z][a-zA-Z0-9_]*)\((.*)\)', arg)
-                if match:
-                    func_name = match.group(1)
-                    func_args_str = match.group(2)
-                    func_args = self._parse_terms(func_args_str)
-                    terms.append(Term('func', func_name, func_args))
+        self.skolems = 0
+
+    def parse(self, statement: str, *, negate=False) -> list[Clause]:
+        return self.convert(Grammar(statement).parse(), negate)
+
+    def convert(self, formula: tuple, negate: bool = False) -> list[Clause]:
+        self.used_names: set[str] = set()
+        self.budget = 4096
+        return self._cnf(formula, negate, {}, ())
+
+    def _cnf(self, node, negated, env, universals) -> list[Clause]:
+        """Convert under a polarity, allocating fresh binders at each visit.
+
+        This fuses implication elimination, NNF and Skolemization. In an iff,
+        both copies of a quantified operand need their own fresh symbols.
+        """
+        self.budget -= 1
+        if self.budget < 0:
+            raise SizeLimit
+        op = node[0]
+        if op == "atom":
+            atom = node[1].substitute(env)
+            return [Clause((atom.negate() if negated else atom,))]
+        if op in ("true", "false"):
+            return [] if (op == "true") != negated else [Clause(())]
+        if op == "not":
+            return self._cnf(node[1], not negated, env, universals)
+        if op in ("forall", "exists"):
+            _, name, body = node
+            if (op == "forall") != negated:
+                fresh = name
+                while fresh in self.used_names:
+                    fresh += "′"
+                self.used_names.add(fresh)
+                value = Term("var", fresh)
+                universals = (*universals, value)
             else:
-                # Variable or constant (lowercase = variable, uppercase in args = constant)
-                if arg[0].islower():
-                    terms.append(Term('var', arg))
-                else:
-                    terms.append(Term('const', arg))
-        
-        return terms
-    
-    def _to_cnf(self, ast: dict) -> List[Clause]:
-        """Convert AST to Conjunctive Normal Form (CNF)"""
-        # Step 1: Eliminate implications and biconditionals
-        ast = self._eliminate_implications(ast)
-        
-        # Step 2: Move negations inward (De Morgan's laws)
-        ast = self._move_negations_inward(ast)
-        
-        # Step 3: Skolemize (eliminate existential quantifiers)
-        ast = self._skolemize(ast)
-        
-        # Step 4: Drop universal quantifiers
-        ast = self._drop_universal_quantifiers(ast)
-        
-        # Step 5: Distribute OR over AND
-        ast = self._distribute_or_over_and(ast)
-        
-        # Step 6: Convert to clause form
-        clauses = self._to_clause_form(ast)
-        
-        return clauses
-    
-    def _eliminate_implications(self, ast: dict) -> dict:
-        """Eliminate implications and biconditionals"""
-        if ast['type'] == NodeType.IMPLIES:
-            # A → B ≡ ¬A ∨ B
-            left = self._eliminate_implications(ast['left'])
-            right = self._eliminate_implications(ast['right'])
-            return {
-                'type': NodeType.OR,
-                'left': {'type': NodeType.NOT, 'operand': left},
-                'right': right
-            }
-        elif ast['type'] == NodeType.IFF:
-            # A ↔ B ≡ (A → B) ∧ (B → A)
-            left = self._eliminate_implications(ast['left'])
-            right = self._eliminate_implications(ast['right'])
-            return {
-                'type': NodeType.AND,
-                'left': {
-                    'type': NodeType.OR,
-                    'left': {'type': NodeType.NOT, 'operand': left},
-                    'right': right
-                },
-                'right': {
-                    'type': NodeType.OR,
-                    'left': {'type': NodeType.NOT, 'operand': right},
-                    'right': left
-                }
-            }
-        elif ast['type'] in [NodeType.AND, NodeType.OR]:
-            return {
-                'type': ast['type'],
-                'left': self._eliminate_implications(ast['left']),
-                'right': self._eliminate_implications(ast['right'])
-            }
-        elif ast['type'] == NodeType.NOT:
-            return {
-                'type': NodeType.NOT,
-                'operand': self._eliminate_implications(ast['operand'])
-            }
-        elif ast['type'] in [NodeType.FORALL, NodeType.EXISTS]:
-            return {
-                'type': ast['type'],
-                'variable': ast['variable'],
-                'formula': self._eliminate_implications(ast['formula'])
-            }
-        else:
-            return ast
-    
-    def _move_negations_inward(self, ast: dict) -> dict:
-        """Apply De Morgan's laws to move negations inward"""
-        if ast['type'] == NodeType.NOT:
-            operand = ast['operand']
-            
-            if operand['type'] == NodeType.NOT:
-                # ¬¬A ≡ A
-                return self._move_negations_inward(operand['operand'])
-            elif operand['type'] == NodeType.AND:
-                # ¬(A ∧ B) ≡ ¬A ∨ ¬B
-                return {
-                    'type': NodeType.OR,
-                    'left': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['left']}),
-                    'right': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['right']})
-                }
-            elif operand['type'] == NodeType.OR:
-                # ¬(A ∨ B) ≡ ¬A ∧ ¬B
-                return {
-                    'type': NodeType.AND,
-                    'left': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['left']}),
-                    'right': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['right']})
-                }
-            elif operand['type'] == NodeType.FORALL:
-                # ¬∀x P(x) ≡ ∃x ¬P(x)
-                return {
-                    'type': NodeType.EXISTS,
-                    'variable': operand['variable'],
-                    'formula': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['formula']})
-                }
-            elif operand['type'] == NodeType.EXISTS:
-                # ¬∃x P(x) ≡ ∀x ¬P(x)
-                return {
-                    'type': NodeType.FORALL,
-                    'variable': operand['variable'],
-                    'formula': self._move_negations_inward({'type': NodeType.NOT, 'operand': operand['formula']})
-                }
-            else:
-                return ast
-        elif ast['type'] in [NodeType.AND, NodeType.OR]:
-            return {
-                'type': ast['type'],
-                'left': self._move_negations_inward(ast['left']),
-                'right': self._move_negations_inward(ast['right'])
-            }
-        elif ast['type'] in [NodeType.FORALL, NodeType.EXISTS]:
-            return {
-                'type': ast['type'],
-                'variable': ast['variable'],
-                'formula': self._move_negations_inward(ast['formula'])
-            }
-        else:
-            return ast
-    
-    def _skolemize(self, ast: dict, universals: List[str] = None) -> dict:
-        """Replace existential quantifiers with Skolem functions"""
-        if universals is None:
-            universals = []
-        
-        if ast['type'] == NodeType.EXISTS:
-            var = ast['variable']
-            # Create Skolem function
-            skolem_name = f"sk_{var}_{self.var_counter}"
-            self.var_counter += 1
-            
-            if universals:
-                # Skolem function depends on universal variables
-                skolem_term = Term('func', skolem_name, [Term('var', v) for v in universals])
-            else:
-                # Skolem constant
-                skolem_term = Term('const', skolem_name)
-            
-            # Substitute in the formula
-            formula = self._substitute_in_ast(ast['formula'], var, skolem_term)
-            return self._skolemize(formula, universals)
-        elif ast['type'] == NodeType.FORALL:
-            new_universals = universals + [ast['variable']]
-            return {
-                'type': NodeType.FORALL,
-                'variable': ast['variable'],
-                'formula': self._skolemize(ast['formula'], new_universals)
-            }
-        elif ast['type'] in [NodeType.AND, NodeType.OR]:
-            return {
-                'type': ast['type'],
-                'left': self._skolemize(ast['left'], universals),
-                'right': self._skolemize(ast['right'], universals)
-            }
-        elif ast['type'] == NodeType.NOT:
-            return {
-                'type': NodeType.NOT,
-                'operand': self._skolemize(ast['operand'], universals)
-            }
-        else:
-            return ast
-    
-    def _substitute_in_ast(self, ast: dict, var: str, term: Term) -> dict:
-        """Substitute a variable in the AST"""
-        if ast['type'] == NodeType.PREDICATE:
-            new_terms = [t.substitute(var, term) for t in ast['terms']]
-            return {'type': NodeType.PREDICATE, 'name': ast['name'], 'terms': new_terms}
-        elif ast['type'] in [NodeType.AND, NodeType.OR]:
-            return {
-                'type': ast['type'],
-                'left': self._substitute_in_ast(ast['left'], var, term),
-                'right': self._substitute_in_ast(ast['right'], var, term)
-            }
-        elif ast['type'] == NodeType.NOT:
-            return {
-                'type': NodeType.NOT,
-                'operand': self._substitute_in_ast(ast['operand'], var, term)
-            }
-        elif ast['type'] in [NodeType.FORALL, NodeType.EXISTS]:
-            if ast['variable'] != var:
-                return {
-                    'type': ast['type'],
-                    'variable': ast['variable'],
-                    'formula': self._substitute_in_ast(ast['formula'], var, term)
-                }
-            return ast
-        else:
-            return ast
-    
-    def _drop_universal_quantifiers(self, ast: dict) -> dict:
-        """Remove universal quantifiers (all variables are implicitly universal)"""
-        if ast['type'] == NodeType.FORALL:
-            return self._drop_universal_quantifiers(ast['formula'])
-        elif ast['type'] in [NodeType.AND, NodeType.OR]:
-            return {
-                'type': ast['type'],
-                'left': self._drop_universal_quantifiers(ast['left']),
-                'right': self._drop_universal_quantifiers(ast['right'])
-            }
-        elif ast['type'] == NodeType.NOT:
-            return {
-                'type': NodeType.NOT,
-                'operand': self._drop_universal_quantifiers(ast['operand'])
-            }
-        else:
-            return ast
-    
-    def _distribute_or_over_and(self, ast: dict) -> dict:
-        """Distribute OR over AND to get CNF"""
-        if ast['type'] == NodeType.OR:
-            left = self._distribute_or_over_and(ast['left'])
-            right = self._distribute_or_over_and(ast['right'])
-            
-            # (A ∧ B) ∨ C ≡ (A ∨ C) ∧ (B ∨ C)
-            if left['type'] == NodeType.AND:
-                return {
-                    'type': NodeType.AND,
-                    'left': self._distribute_or_over_and({
-                        'type': NodeType.OR,
-                        'left': left['left'],
-                        'right': right
-                    }),
-                    'right': self._distribute_or_over_and({
-                        'type': NodeType.OR,
-                        'left': left['right'],
-                        'right': right
-                    })
-                }
-            # C ∨ (A ∧ B) ≡ (C ∨ A) ∧ (C ∨ B)
-            elif right['type'] == NodeType.AND:
-                return {
-                    'type': NodeType.AND,
-                    'left': self._distribute_or_over_and({
-                        'type': NodeType.OR,
-                        'left': left,
-                        'right': right['left']
-                    }),
-                    'right': self._distribute_or_over_and({
-                        'type': NodeType.OR,
-                        'left': left,
-                        'right': right['right']
-                    })
-                }
-            else:
-                return {'type': NodeType.OR, 'left': left, 'right': right}
-        elif ast['type'] == NodeType.AND:
-            return {
-                'type': NodeType.AND,
-                'left': self._distribute_or_over_and(ast['left']),
-                'right': self._distribute_or_over_and(ast['right'])
-            }
-        elif ast['type'] == NodeType.NOT:
-            return {
-                'type': NodeType.NOT,
-                'operand': self._distribute_or_over_and(ast['operand'])
-            }
-        else:
-            return ast
-    
-    def _to_clause_form(self, ast: dict) -> List[Clause]:
-        """Convert CNF AST to list of clauses"""
-        if ast['type'] == NodeType.AND:
-            left_clauses = self._to_clause_form(ast['left'])
-            right_clauses = self._to_clause_form(ast['right'])
-            return left_clauses + right_clauses
-        else:
-            # Single clause
-            literals = self._extract_literals(ast)
-            return [Clause(literals)]
-    
-    def _extract_literals(self, ast: dict) -> List[Literal]:
-        """Extract literals from a disjunction"""
-        if ast['type'] == NodeType.OR:
-            left_lits = self._extract_literals(ast['left'])
-            right_lits = self._extract_literals(ast['right'])
-            return left_lits + right_lits
-        elif ast['type'] == NodeType.NOT:
-            pred = ast['operand']
-            return [Literal(pred['name'], pred['terms'], negated=True)]
-        elif ast['type'] == NodeType.PREDICATE:
-            return [Literal(ast['name'], ast['terms'], negated=False)]
-        else:
-            return []
+                self.skolems += 1
+                # '$' cannot occur in a user identifier.
+                value = Term(
+                    "func" if universals else "const", f"$s{self.skolems}", universals
+                )
+            return self._cnf(body, negated, {**env, name: value}, universals)
+
+        def part(index, sign):
+            return self._cnf(node[index], sign, env, universals)
+
+        if op == "iff":
+            # A ↔ B = (¬A ∨ B) ∧ (A ∨ ¬B). Negating flips B's polarity.
+            first = self._join(part(1, True), part(2, negated), False)
+            second = self._join(part(1, False), part(2, not negated), False)
+            return self._join(first, second, True)
+        left = part(1, negated != (op == "implies"))
+        right = part(2, negated)
+        return self._join(left, right, (op == "and") != negated)
+
+    def _join(self, left, right, conjunction):
+        count = len(left) + len(right) if conjunction else len(left) * len(right)
+        self.budget -= count
+        if self.budget < 0 or count > 128:
+            raise SizeLimit
+        if conjunction:
+            return left + right
+        merged = (Clause(a.literals + b.literals) for a in left for b in right)
+        return [clause for clause in merged if not clause.tautological()]

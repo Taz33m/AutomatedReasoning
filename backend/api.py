@@ -1,195 +1,160 @@
-"""
-Flask API for the Theorem Prover
-"""
+"""Local Flask API for the resolution workbench."""
 
-from flask import Flask, request, jsonify
-from flask_cors import CORS
-from inference_engine import InferenceEngine, HybridProver
-import traceback
+import os
+
+from flask import Flask, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from inference_engine import MAX_ITERATIONS, HybridProver, InferenceEngine
+from logic_parser import FormulaError, LogicParser, SizeLimit
 
 app = Flask(__name__)
-CORS(app)
+app.config["MAX_CONTENT_LENGTH"] = 96 * 1024
 
 
-@app.route('/api/prove', methods=['POST'])
+@app.errorhandler(FormulaError)
+def invalid(error):
+    return jsonify(
+        status="invalid",
+        valid=False,
+        error=str(error),
+        field=error.field,
+        column=error.column,
+    ), 400
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def too_large(_error):
+    return jsonify(status="invalid", valid=False, error="Send at most 96 KiB."), 413
+
+
+def payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise FormulaError("Send a JSON object.")
+    return data
+
+
+@app.post("/api/prove")
 def prove():
-    """
-    Endpoint to prove a hypothesis from axioms
-    
-    Request body:
-    {
-        "axioms": ["axiom1", "axiom2", ...],
-        "hypothesis": "hypothesis_statement",
-        "strategy": "unit_preference" | "size_weight" | "breadth_first" | "set_of_support" | "hybrid"
-    }
-    """
-    try:
-        data = request.json
-        axioms = data.get('axioms', [])
-        hypothesis = data.get('hypothesis', '')
-        strategy = data.get('strategy', 'hybrid')
-        
-        if not axioms or not hypothesis:
-            return jsonify({
-                "error": "Both axioms and hypothesis are required"
-            }), 400
-        
-        if strategy == 'hybrid':
-            # Use hybrid prover
-            prover = HybridProver()
-            result = prover.prove(axioms, hypothesis)
-            
-            return jsonify({
-                "proved": result["proved"],
-                "message": result["message"],
-                "strategy": result["strategy"],
-                "trace": result["trace"],
-                "statistics": result["statistics"],
-                "steps": [
-                    {
-                        "clause": str(step.clause),
-                        "operation": step.operation,
-                        "parent1": step.parent1_idx,
-                        "parent2": step.parent2_idx,
-                        "substitutions": {k: str(v) for k, v in step.substitutions.items()}
-                    }
-                    for step in result["steps"]
-                ]
-            })
-        else:
-            # Use single strategy
-            engine = InferenceEngine(heuristic=strategy)
-            proved, message, steps = engine.prove(axioms, hypothesis)
-            
-            return jsonify({
-                "proved": proved,
-                "message": message,
-                "strategy": strategy,
-                "trace": engine.get_proof_trace(),
-                "statistics": engine.get_statistics(),
-                "steps": [
-                    {
-                        "clause": str(step.clause),
-                        "operation": step.operation,
-                        "parent1": step.parent1_idx,
-                        "parent2": step.parent2_idx,
-                        "substitutions": {k: str(v) for k, v in step.substitutions.items()}
-                    }
-                    for step in steps
-                ]
-            })
-    
-    except Exception as e:
-        return jsonify({
-            "error": str(e),
-            "traceback": traceback.format_exc()
-        }), 500
+    data = payload()
+    axioms = data.get("axioms")
+    hypothesis = data.get("hypothesis")
+    strategy = data.get("strategy", "hybrid")
+    limit = data.get("max_iterations", MAX_ITERATIONS)
+    if type(limit) is not int or not 1 <= limit <= MAX_ITERATIONS:
+        raise FormulaError(
+            f"Use an iteration limit from 1 to {MAX_ITERATIONS}.",
+            field="max_iterations",
+        )
+    if strategy == "hybrid":
+        result = HybridProver().prove(axioms, hypothesis, limit)
+    else:
+        engine = InferenceEngine(strategy)
+        engine.max_iterations = limit
+        engine.prove(axioms, hypothesis)
+        result = engine.result()
+    result["steps"] = [step.as_dict() for step in result["steps"]]
+    return jsonify(result)
 
 
-@app.route('/api/parse', methods=['POST'])
+@app.post("/api/parse")
 def parse_statement():
-    """
-    Endpoint to parse and validate a logic statement
-    
-    Request body:
-    {
-        "statement": "forall x (Human(x) implies Mortal(x))"
-    }
-    """
     try:
-        data = request.json
-        statement = data.get('statement', '')
-        
-        if not statement:
-            return jsonify({"error": "Statement is required"}), 400
-        
-        from logic_parser import LogicParser
-        parser = LogicParser()
-        clauses = parser.parse(statement)
-        
-        if isinstance(clauses, list):
-            clauses_str = [str(c) for c in clauses]
-        else:
-            clauses_str = [str(clauses)]
-        
-        return jsonify({
-            "valid": True,
-            "clauses": clauses_str,
-            "message": "Statement parsed successfully"
-        })
-    
-    except Exception as e:
-        return jsonify({
-            "valid": False,
-            "error": str(e),
-            "message": "Failed to parse statement"
-        }), 400
+        clauses = LogicParser().parse(payload().get("statement"))
+    except SizeLimit:
+        return jsonify(
+            status="unknown",
+            reason="size_limit",
+            error="This formula is too large to convert to clauses.",
+        ), 422
+    return jsonify(
+        valid=True,
+        clauses=list(map(str, clauses)),
+        message="Statement parsed successfully",
+    )
 
 
-@app.route('/api/examples', methods=['GET'])
+@app.get("/api/examples")
 def get_examples():
-    """Get example problems"""
-    examples = [
-        {
-            "name": "Socrates Mortality",
-            "description": "Classic syllogism",
-            "axioms": [
-                "forall x (Human(x) implies Mortal(x))",
-                "Human(Socrates)"
-            ],
-            "hypothesis": "Mortal(Socrates)"
-        },
-        {
-            "name": "Transitivity",
-            "description": "Transitive property",
-            "axioms": [
-                "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
-                "R(a, b)",
-                "R(b, c)"
-            ],
-            "hypothesis": "R(a, c)"
-        },
-        {
-            "name": "Animal Kingdom",
-            "description": "Hierarchical classification",
-            "axioms": [
-                "forall x (Dog(x) implies Animal(x))",
-                "forall x (Animal(x) implies LivingThing(x))",
-                "Dog(Rex)"
-            ],
-            "hypothesis": "LivingThing(Rex)"
-        },
-        {
-            "name": "Parent Relationship",
-            "description": "Family relationships",
-            "axioms": [
-                "forall x forall y (Parent(x, y) implies Ancestor(x, y))",
-                "forall x forall y forall z ((Ancestor(x, y) and Ancestor(y, z)) implies Ancestor(x, z))",
-                "Parent(Alice, Bob)",
-                "Parent(Bob, Charlie)"
-            ],
-            "hypothesis": "Ancestor(Alice, Charlie)"
-        },
-        {
-            "name": "Mathematical Property",
-            "description": "Even number properties",
-            "axioms": [
-                "forall x (Even(x) implies Integer(x))",
-                "forall x (Integer(x) implies Real(x))",
-                "Even(four)"
-            ],
-            "hypothesis": "Real(four)"
-        }
-    ]
-    
-    return jsonify({"examples": examples})
+    return jsonify(
+        examples=[
+            {
+                "name": "Socrates",
+                "description": "Apply a universal rule to an individual.",
+                "axioms": [
+                    "forall x (Human(x) implies Mortal(x))",
+                    "Human(Socrates)",
+                ],
+                "hypothesis": "Mortal(Socrates)",
+            },
+            {
+                "name": "Transitivity",
+                "description": "Follow a relation across two links.",
+                "axioms": [
+                    "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
+                    "R(A, B)",
+                    "R(B, C)",
+                ],
+                "hypothesis": "R(A, C)",
+            },
+            {
+                "name": "Animal kingdom",
+                "description": "Chain two classification rules.",
+                "axioms": [
+                    "forall x (Dog(x) implies Animal(x))",
+                    "forall x (Animal(x) implies LivingThing(x))",
+                    "Dog(Rex)",
+                ],
+                "hypothesis": "LivingThing(Rex)",
+            },
+            {
+                "name": "Family tree",
+                "description": "Infer ancestry from parenthood.",
+                "axioms": [
+                    "forall x forall y (Parent(x, y) implies Ancestor(x, y))",
+                    "forall x forall y forall z ((Ancestor(x, y) and Ancestor(y, z)) implies Ancestor(x, z))",
+                    "Parent(Alice, Bob)",
+                    "Parent(Bob, Charlie)",
+                ],
+                "hypothesis": "Ancestor(Alice, Charlie)",
+            },
+            {
+                "name": "Number classes",
+                "description": "Trace inclusion from even integers to reals.",
+                "axioms": [
+                    "forall x (Even(x) implies Integer(x))",
+                    "forall x (Integer(x) implies Real(x))",
+                    "Even(Four)",
+                ],
+                "hypothesis": "Real(Four)",
+            },
+            {
+                "name": "Existential witness",
+                "description": "Use a function to witness an existential claim.",
+                "axioms": ["forall x Knows(x, mentor(x))"],
+                "hypothesis": "forall x exists y Knows(x, y)",
+            },
+            {
+                "name": "Missing premise",
+                "description": "See what happens when the search cannot close.",
+                "axioms": ["forall x (Dog(x) implies Mammal(x))", "Mammal(Rex)"],
+                "hypothesis": "Dog(Rex)",
+            },
+            {
+                "name": "Conflicting axioms",
+                "description": "Inspect a proof that never uses the hypothesis.",
+                "axioms": ["Open(Door)", "not Open(Door)"],
+                "hypothesis": "Raining",
+            },
+        ]
+    )
 
 
-@app.route('/api/health', methods=['GET'])
+@app.get("/api/health")
 def health():
-    """Health check endpoint"""
-    return jsonify({"status": "healthy", "service": "theorem-prover"})
+    return jsonify(status="healthy", service="theorem-prover")
 
 
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")))
