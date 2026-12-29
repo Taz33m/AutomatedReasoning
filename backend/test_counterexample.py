@@ -170,9 +170,12 @@ class CounterexampleTests(unittest.TestCase):
                 self.assertNotIn("counterexample", result)
             with patch("relational.MAX_VISITS", 0):
                 self.assertEqual(self.check([EACH], SHARED)["status"], "unknown")
-            # A named constant or function requires the other search.
-            for goal in ("P(A)", "forall x P(f(x))"):
-                self.assertEqual(self.check([], goal)["status"], "unknown")
+            # Pure relations exclude constants and functions. Functions
+            # now have a separate table search when the first pass stops.
+            self.assertEqual(self.check([], "P(A)")["status"], "unknown")
+            result = self.check([], "forall x P(f(x))")
+            self.assertTrue(verify_model(**result["counterexample"]))
+            self.assertEqual(result["model_source"], "table_propagation")
 
     def test_large_models_can_have_aliases_and_unnamed_objects(self):
         names = "ABCDEFGH"

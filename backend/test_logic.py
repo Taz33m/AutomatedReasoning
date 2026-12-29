@@ -178,7 +178,6 @@ class SearchTests(unittest.TestCase):
             "profiles-9",
             "order-9",
             "orbit-9",
-            "lattice-distribution",
         }
         seen = set()
         for group, count in (
@@ -278,6 +277,7 @@ class SearchTests(unittest.TestCase):
                             "Two roles",
                             "Four seats",
                             "Dinner for five",
+                            "Lattice distributivity",
                         ),
                     )
                     if proved:

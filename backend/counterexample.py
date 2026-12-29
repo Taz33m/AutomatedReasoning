@@ -3,6 +3,7 @@
 from itertools import product
 
 import relational
+import table_search
 from inference_engine import (
     MAX_CLAUSES,
     MAX_ITERATIONS,
@@ -188,7 +189,7 @@ def ground_candidate(axioms, hypothesis, names, facts):
     return model if verify_model(axioms, hypothesis, model) else None
 
 
-def find_counterexample(axioms, hypothesis):
+def find_counterexample(axioms, hypothesis, *, table_attempts=None):
     try:
         formulas, arities, constants = parse_problem(axioms, hypothesis)
         parser = LogicParser()
@@ -198,6 +199,7 @@ def find_counterexample(axioms, hypothesis):
             if len(clauses) > MAX_CLAUSES:
                 raise SearchLimit
         pure_relations = not constants and all(name[0].isupper() for name in arities)
+        functions = any(name[0].islower() for name in arities)
         limited = False
         for size in DOMAIN_SIZES:
             if not fits_table(size, arities, constants):
@@ -209,11 +211,24 @@ def find_counterexample(axioms, hypothesis):
                 # A larger domain can satisfy the same constraints with less
                 # backtracking. Track gaps rather than claiming exhaustion.
                 limited = True
-                if not pure_relations:
-                    continue
-                try:
-                    cells = relational.Grounding(size, arities).solve(formulas)
-                except relational.Limit:
+                if functions:
+                    tables = table_search.Tables(size)
+                    try:
+                        cells = tables.solve(clauses)
+                        outcome = "candidate" if cells is not None else "no_candidate"
+                    except table_search.Limit:
+                        cells = None
+                        outcome = "limit"
+                    if table_attempts is not None:
+                        table_attempts.append(
+                            {"size": size, "nodes": tables.nodes, "outcome": outcome}
+                        )
+                elif pure_relations:
+                    try:
+                        cells = relational.Grounding(size, arities).solve(formulas)
+                    except relational.Limit:
+                        continue
+                else:
                     continue
                 if cells is None:
                     continue
@@ -243,6 +258,7 @@ def decide(
     """Use model search first for identities, whose closure can be expensive."""
     engine = None if strategy == "hybrid" else InferenceEngine(strategy)
     checked = None
+    table_attempts = []
     if (
         counterexamples
         and isinstance(axioms, list)
@@ -250,7 +266,7 @@ def decide(
             isinstance(s, str) and ("=" in s or "≠" in s) for s in [*axioms, hypothesis]
         )
     ):
-        checked = find_counterexample(axioms, hypothesis)
+        checked = find_counterexample(axioms, hypothesis, table_attempts=table_attempts)
         if checked[0] is not None:
             return with_model(
                 {
@@ -267,6 +283,7 @@ def decide(
                 axioms,
                 hypothesis,
                 checked,
+                table_attempts,
             )
     if engine is None:
 
@@ -291,12 +308,21 @@ def decide(
     if not counterexamples or result["proved"]:
         return result
     return with_model(
-        result, axioms, hypothesis, checked or find_counterexample(axioms, hypothesis)
+        result,
+        axioms,
+        hypothesis,
+        checked
+        or find_counterexample(axioms, hypothesis, table_attempts=table_attempts),
+        table_attempts,
     )
 
 
-def with_model(result, axioms, hypothesis, checked):
+def with_model(result, axioms, hypothesis, checked, table_attempts):
     model, outcome = checked
+    if table_attempts:
+        result["table_attempts"] = table_attempts
+        if model is not None and table_attempts[-1]["outcome"] == "candidate":
+            result.setdefault("model_source", "table_propagation")
     result["model_search"] = outcome
     if model is None:
         note = STOP[outcome]
