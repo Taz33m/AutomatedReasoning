@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
@@ -95,12 +95,24 @@ export default function Home() {
   const [strategy, setStrategy] = useState<Strategy>('hybrid')
   const [state, setState] = useState<State>({ mode: 'initial' })
   const active = useRef<Field>('axioms.0')
+  const pendingFocus = useRef<{ field: Field; caret?: number } | null>(null)
   const request = useRef<AbortController | null>(null)
   const library = useRef<HTMLDialogElement>(null)
   const output = useRef<HTMLElement>(null)
   const current = example === null ? null : examples[example]
   const waiting = state.mode === 'initial' || state.mode === 'searching'
   const failure = state.mode === 'invalid' ? state.failure : null
+
+  // Restore the caret as the controlled textarea updates. Waiting for a frame
+  // can move it backwards after the next keystroke has already arrived.
+  useLayoutEffect(() => {
+    if (!pendingFocus.current) return
+    const { field, caret } = pendingFocus.current
+    pendingFocus.current = null
+    const target = fieldElement(field)
+    target?.focus()
+    if (caret !== undefined) target?.setSelectionRange(caret, caret)
+  }, [problem])
 
   const run = useCallback(async (input: Problem, method: Strategy, scroll = false) => {
     request.current?.abort()
@@ -160,10 +172,7 @@ export default function Home() {
     invalidate()
     setExample(null)
     setProblem(input)
-    if (focus) {
-      active.current = focus
-      requestAnimationFrame(() => fieldElement(focus)?.focus())
-    }
+    if (focus) pendingFocus.current = { field: focus }
   }
 
   function change(field: Field, value: string) {
@@ -181,11 +190,8 @@ export default function Home() {
     if (!target) return
     const { selectionStart: start, selectionEnd: end, value } = target
     const token = ['∀', '∃', '¬'].includes(symbol) ? symbol : ` ${symbol} `
+    pendingFocus.current = { field, caret: start + token.length }
     change(field, value.slice(0, start) + token + value.slice(end))
-    requestAnimationFrame(() => {
-      target.focus()
-      target.setSelectionRange(start + token.length, start + token.length)
-    })
   }
 
   function row(value: string, index?: number) {

@@ -100,6 +100,17 @@ test('insert a logical symbol and prove a tautology with no axioms', async ({ pa
   await expect(proved(page)).toBeVisible()
 })
 
+test('typing after replacing a selection stays before the rest of the formula', async ({ page }) => {
+  await launch(page)
+  const goal = field(page, 'Hypothesis')
+  await goal.fill('P and Q')
+  await goal.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1, 6))
+  await button(page, 'Insert or').click()
+  await page.keyboard.type('not ')
+  await expect(goal).toBeFocused()
+  await expect(goal).toHaveValue('P ∨ not Q')
+})
+
 test('explore examples and inspect conflicting axioms at phone widths', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await launch(page)
