@@ -18,13 +18,21 @@ def main():
     p.add_argument(
         "--csv", action="store_true", help="Write per-case results to stdout"
     )
-    p.add_argument(
+    suites = p.add_mutually_exclusive_group()
+    suites.add_argument(
+        "--harder",
+        action="store_true",
+        help="Score the scaling, Pelletier and held-out blocks, including open cases",
+    )
+    suites.add_argument(
         "--probes",
         action="store_true",
         help="Run the separate search-limit probes only",
     )
     args = p.parse_args()
     groups = {"probes/bounds": 3} if args.probes else SETS
+    if args.harder:
+        groups = {"harder/scaling": 24, "harder/pelletier": 30, "harder/held": 16}
     sys.path.insert(0, str(args.checkout.resolve() / "backend"))
     from api import app
     from verify_model import verify_model
@@ -46,8 +54,10 @@ def main():
             ms = round((perf_counter() - start) * 1000, 3)
             result = response.get_json(silent=True) or {}
             status = result.get("status", "error")
+            size = None
             if status == "counterexample":
                 report = result["counterexample"]
+                size = report["model"]["size"]
                 if not verify_model(**data, model=report["model"]) or any(
                     report[k] != v for k, v in data.items()
                 ):
@@ -56,6 +66,9 @@ def main():
                 not result["steps"] or result["steps"][-1]["clause"] != "□"
             ):
                 status = "bad_proof"
+            matches = response.status_code == 200 and status == case["expected"]
+            if "minimum" in case:
+                matches = matches and size == case["minimum"]
             rows.append(
                 {
                     "group": group,
@@ -64,8 +77,10 @@ def main():
                     "actual": status,
                     "reason": result.get("reason", result.get("error", "")),
                     "clauses": result.get("statistics", {}).get("clauses_generated"),
+                    "model_search": result.get("model_search"),
+                    "size": size,
                     "ms": ms,
-                    "match": response.status_code == 200 and status == case["expected"],
+                    "match": matches,
                 }
             )
     if args.csv:

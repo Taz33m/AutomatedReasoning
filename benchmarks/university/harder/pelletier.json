@@ -1,0 +1,258 @@
+[
+  {
+    "id": "pelletier-18",
+    "axioms": [],
+    "hypothesis": "∃y ∀x (F(y) → F(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-19",
+    "axioms": [],
+    "hypothesis": "∃x ∀y ∀z ((P(y) → Q(z)) → (P(x) → Q(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-20",
+    "axioms": [],
+    "hypothesis": "(∀x ∀y ∃z ∀w ((P(x) ∧ Q(y)) → (R(z) ∧ S(w)))) → ((∃x ∃y (P(x) ∧ Q(y))) → (∃z R(z)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-21",
+    "axioms": [
+      "∃x (P → F(x))",
+      "∃x (F(x) → P)"
+    ],
+    "hypothesis": "∃x (P ↔ F(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-22",
+    "axioms": [],
+    "hypothesis": "(∀x (P ↔ F(x))) → (P ↔ (∀x F(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-23",
+    "axioms": [],
+    "hypothesis": "(∀x (P ∨ F(x))) ↔ (P ∨ (∀x F(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-24",
+    "axioms": [
+      "¬(∃x (S(x) ∧ Q(x)))",
+      "∀x (P(x) → (Q(x) ∨ R(x)))",
+      "¬(∃x P(x)) → (∃x Q(x))",
+      "∀x ((Q(x) ∨ R(x)) → S(x))"
+    ],
+    "hypothesis": "∃x (P(x) ∧ R(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-25",
+    "axioms": [
+      "∃x P(x)",
+      "∀x (F(x) → ¬(G(x) ∧ R(x)))",
+      "∀x (P(x) → (G(x) ∧ F(x)))",
+      "(∀x (P(x) → Q(x))) ∨ (∃x (P(x) ∧ R(x)))"
+    ],
+    "hypothesis": "∃x (Q(x) ∧ P(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-26",
+    "axioms": [
+      "(∃x P(x)) ↔ (∃x Q(x))",
+      "∀x ∀y ((P(x) ∧ Q(y)) → (R(x) ↔ S(y)))"
+    ],
+    "hypothesis": "(∀x (P(x) → R(x))) ↔ (∀x (Q(x) → S(x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-27",
+    "axioms": [
+      "∃x (F(x) ∧ ¬G(x))",
+      "∀x (F(x) → H(x))",
+      "∀x ((J(x) ∧ I(x)) → F(x))",
+      "(∃x (H(x) ∧ ¬G(x))) → (∀x (I(x) → ¬H(x)))"
+    ],
+    "hypothesis": "∀x (J(x) → ¬I(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-28",
+    "axioms": [
+      "∀x (P(x) → (∀y Q(y)))",
+      "(∀x (Q(x) ∨ R(x))) → (∃x (Q(x) ∧ S(x)))",
+      "(∃x S(x)) → (∀x (F(x) → G(x)))"
+    ],
+    "hypothesis": "∀x ((P(x) ∧ F(x)) → G(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-29",
+    "axioms": [
+      "(∃x F(x)) ∧ (∃x G(x))"
+    ],
+    "hypothesis": "((∀x (F(x) → H(x))) ∧ (∀x (G(x) → J(x)))) ↔ (∀x ∀y ((F(x) ∧ G(y)) → (H(x) ∧ J(y))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-30",
+    "axioms": [
+      "∀x ((F(x) ∨ G(x)) → ¬H(x))",
+      "∀x ((G(x) → ¬I(x)) → (F(x) ∧ H(x)))"
+    ],
+    "hypothesis": "∀x I(x)",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-31",
+    "axioms": [
+      "¬(∃x (F(x) ∧ (G(x) ∨ H(x))))",
+      "∃x (I(x) ∧ F(x))",
+      "∀x (¬H(x) → J(x))"
+    ],
+    "hypothesis": "∃x (I(x) ∧ J(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-32",
+    "axioms": [
+      "∀x ((F(x) ∧ (G(x) ∨ H(x))) → I(x))",
+      "∀x ((I(x) ∧ H(x)) → J(x))",
+      "∀x (K(x) → H(x))"
+    ],
+    "hypothesis": "∀x ((F(x) ∧ K(x)) → J(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-33",
+    "axioms": [],
+    "hypothesis": "(∀x ((P(A) ∧ (P(x) → P(B))) → P(C))) ↔ (∀x ((¬P(A) ∨ (P(x) ∨ P(C))) ∧ (¬P(A) ∨ (¬P(B) ∨ P(C)))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-34",
+    "axioms": [],
+    "hypothesis": "((∃x ∀y (P(x) ↔ P(y))) ↔ ((∃x Q(x)) ↔ (∀y Q(y)))) ↔ ((∃x ∀y (Q(x) ↔ Q(y))) ↔ ((∃x P(x)) ↔ (∀y P(y))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-35",
+    "axioms": [],
+    "hypothesis": "∃x ∃y (P(x,y) → (∀u ∀v P(u,v)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-36",
+    "axioms": [
+      "∀x ∃y F(x,y)",
+      "∀x ∃y G(x,y)",
+      "∀x ∀y ((F(x,y) ∨ G(x,y)) → (∀z ((F(y,z) ∨ G(y,z)) → H(x,z))))"
+    ],
+    "hypothesis": "∀x ∃y H(x,y)",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-37",
+    "axioms": [
+      "∀z ∃w ∀x ∃y ((P(x,z) → P(y,w)) ∧ P(y,z) ∧ (P(y,w) → (∃u Q(u,w))))",
+      "∀x ∀z (¬P(x,z) → (∃y Q(y,z)))",
+      "(∃x ∃y Q(x,y)) → (∀x R(x,x))"
+    ],
+    "hypothesis": "∀x ∃y R(x,y)",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-38",
+    "axioms": [],
+    "hypothesis": "(∀x ((P(A) ∧ (P(x) → (∃y (P(y) ∧ R(x,y))))) → (∃z ∃w (P(z) ∧ R(x,w) ∧ R(w,z))))) ↔ (∀x ((¬P(A) ∨ P(x) ∨ (∃z ∃w (P(z) ∧ R(x,w) ∧ R(w,z)))) ∧ (¬P(A) ∨ ¬(∃y (P(y) ∧ R(x,y))) ∨ (∃z ∃w (P(z) ∧ R(x,w) ∧ R(w,z))))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-39",
+    "axioms": [],
+    "hypothesis": "¬(∃x ∀y (F(y,x) ↔ ¬F(y,y)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-40",
+    "axioms": [],
+    "hypothesis": "(∃y ∀x (F(x,y) ↔ F(x,x))) → ¬(∀x ∃y ∀z (F(z,y) ↔ ¬F(z,x)))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-41",
+    "axioms": [
+      "∀z ∃y ∀x (F(x,y) ↔ (F(x,z) ∧ ¬F(x,x)))"
+    ],
+    "hypothesis": "¬(∃z ∀x F(x,z))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-42",
+    "axioms": [],
+    "hypothesis": "¬(∃y ∀x (F(x,y) ↔ ¬(∃z (F(x,z) ∧ F(z,x)))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-43",
+    "axioms": [
+      "∀x ∀y (Q(x,y) ↔ (∀z (F(z,x) ↔ F(z,y))))"
+    ],
+    "hypothesis": "∀x ∀y (Q(x,y) ↔ Q(y,x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-44",
+    "axioms": [
+      "∀x (F(x) → ((∃y (G(y) ∧ H(x,y))) ∧ (∃y (G(y) ∧ ¬H(x,y)))))",
+      "∃x (J(x) ∧ (∀y (G(y) → H(x,y))))"
+    ],
+    "hypothesis": "∃x (J(x) ∧ ¬F(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-45",
+    "axioms": [
+      "∀x ((F(x) ∧ (∀y ((G(y) ∧ H(x,y)) → J(x,y)))) → (∀y ((G(y) ∧ H(x,y)) → K(y))))",
+      "¬(∃y (L(y) ∧ K(y)))",
+      "∃x (F(x) ∧ (∀y (H(x,y) → L(y))) ∧ (∀y ((G(y) ∧ H(x,y)) → J(x,y))))"
+    ],
+    "hypothesis": "∃x (F(x) ∧ ¬(∃y (G(y) ∧ H(x,y))))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-46",
+    "axioms": [
+      "∀x ((F(x) ∧ (∀y ((F(y) ∧ H(y,x)) → G(y)))) → G(x))",
+      "(∃x (F(x) ∧ ¬G(x))) → (∃x (F(x) ∧ ¬G(x) ∧ (∀y ((F(y) ∧ ¬G(y)) → J(x,y)))))",
+      "∀x ∀y ((F(x) ∧ F(y) ∧ H(x,y)) → ¬J(y,x))"
+    ],
+    "hypothesis": "∀x (F(x) → G(x))",
+    "expected": "proved"
+  },
+  {
+    "id": "pelletier-47",
+    "axioms": [
+      "(∀x (P1(x) → P0(x))) ∧ (∃x P1(x))",
+      "(∀x (P2(x) → P0(x))) ∧ (∃x P2(x))",
+      "(∀x (P3(x) → P0(x))) ∧ (∃x P3(x))",
+      "(∀x (P4(x) → P0(x))) ∧ (∃x P4(x))",
+      "(∀x (P5(x) → P0(x))) ∧ (∃x P5(x))",
+      "(∃x Q1(x)) ∧ (∀x (Q1(x) → Q0(x)))",
+      "∀x (P0(x) → ((∀y (Q0(y) → R(x,y))) ∨ (∀y ((P0(y) ∧ S(y,x) ∧ (∃z (Q0(z) ∧ R(y,z)))) → R(x,y)))))",
+      "∀x ∀y ((P3(y) ∧ (P5(x) ∨ P4(x))) → S(x,y))",
+      "∀x ∀y ((P3(x) ∧ P2(y)) → S(x,y))",
+      "∀x ∀y ((P2(x) ∧ P1(y)) → S(x,y))",
+      "∀x ∀y ((P1(x) ∧ (P2(y) ∨ Q1(y))) → ¬R(x,y))",
+      "∀x ∀y ((P3(x) ∧ P4(y)) → R(x,y))",
+      "∀x ∀y ((P3(x) ∧ P5(y)) → ¬R(x,y))",
+      "∀x ((P4(x) ∨ P5(x)) → (∃y (Q0(y) ∧ R(x,y))))"
+    ],
+    "hypothesis": "∃x ∃y (P0(x) ∧ P0(y) ∧ (∃z (Q1(z) ∧ R(y,z) ∧ R(x,y))))",
+    "expected": "proved"
+  }
+]

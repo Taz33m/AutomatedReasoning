@@ -4,7 +4,7 @@ import json
 import subprocess
 import sys
 import unittest
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -117,14 +117,20 @@ class CounterexampleTests(unittest.TestCase):
         )
 
     def test_bounds_do_not_decide_a_question(self):
-        # A three-object witness fits now. A fourth distinct truth pair does not.
+        # Every truth pair can have a different representative.
         needs_three = ["P(A)", "not P(B)", "not P(C)", "Q(B)", "not Q(C)"]
         result = self.check(needs_three, "false")
         self.assertEqual(result["counterexample"]["model"]["size"], 3)
         needs_four = [*needs_three, "Q(A)", "P(D)", "not Q(D)"]
+        result = self.check(needs_four, "false")
+        self.assertEqual(result["counterexample"]["model"]["size"], 4)
+        self.assertTrue(verify_model(**result["counterexample"]))
+        needs_nine = [
+            " and ".join(f"{a} != {b}" for a, b in combinations("ABCDEFGHI", 2))
+        ]
         huge = "R(" + ",".join(["x"] * 60) + ")"
         cases = [
-            (needs_four, "false", "bounded"),
+            (needs_nine, "false", "bounded"),
             (["P(A)", "not P(B)"], huge, "table_limit"),
             ([" iff ".join(["P"] * 80)], "Q", "work_limit"),
         ]
@@ -143,6 +149,26 @@ class CounterexampleTests(unittest.TestCase):
         self.assertEqual(
             (truth["status"], truth["reason"]), ("unknown", "iteration_limit")
         )
+
+    def test_large_models_can_have_aliases_and_unnamed_objects(self):
+        names = "ABCDEFGH"
+        distinct = " and ".join(f"{a} != {b}" for a, b in combinations(names, 2))
+        r = self.check([distinct, "Alias = A"], "R(Alias,H)")
+        report = r["counterexample"]
+        self.assertTrue(verify_model(**report))
+        m = report["model"]
+        self.assertEqual(m["size"], 8)
+        self.assertEqual(m["constants"]["Alias"], m["constants"]["A"])
+        self.assertEqual(len(set(m["constants"].values())), 8)
+        m["constants"]["H"] = m["constants"]["A"]
+        self.assertFalse(verify_model(**report))
+        r = self.check(["not P(A)", "not P(B)", "A != B", "exists x P(x)"], "false")
+        self.assertEqual(r["counterexample"]["model"]["size"], 3)
+
+    def test_forced_literals_do_not_skip_a_deferred_guess(self):
+        r = self.check(["P or Q", "P implies R", "not R", "not Q or S"], "false")
+        self.assertTrue(verify_model(**r["counterexample"]))
+        self.assertTrue(self.check(["P or Q", "P implies R", "not R"], "Q")["proved"])
 
     def test_functions_free_variables_and_eliminated_symbols(self):
         for axioms, goal in [

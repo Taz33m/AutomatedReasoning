@@ -89,8 +89,8 @@ function Guide() {
             objects.
           </p>
           <p>
-            Counterexamples use up to three objects. Unknown leaves larger domains open. Arithmetic
-            is unsupported.
+            Counterexamples use up to eight objects. An Unknown result leaves the question open.
+            Arithmetic is unsupported.
           </p>
         </div>
       </dialog>

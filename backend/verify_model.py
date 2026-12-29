@@ -9,7 +9,7 @@ import sys
 
 from logic_parser import Grammar, SizeLimit
 
-DOMAIN_SIZES = (1, 2, 3)
+DOMAIN_SIZES = range(1, 9)
 MAX_ENTRIES = 128
 MAX_STEPS = 100_000
 

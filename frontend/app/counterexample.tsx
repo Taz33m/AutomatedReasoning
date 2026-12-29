@@ -42,30 +42,40 @@ function Relation({
   }
   if (table.arity === 2) {
     return (
-      <table className="relation" aria-label={table.name}>
-        <thead>
-          <tr>
-            <th scope="col">
-              <code>{table.name}(x, y)</code>
-            </th>
-            {domain.map((y) => (
-              <th key={y} scope="col">
-                y = {y}
+      <div className="relation-scroll">
+        <table
+          className="relation"
+          aria-label={table.name}
+          style={{ minWidth: `calc(${size + 1} * var(--column-width))` }}
+        >
+          <thead>
+            <tr>
+              <th scope="col">
+                <code>
+                  {table.name}
+                  <wbr />
+                  <span>(x, y)</span>
+                </code>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {domain.map((x) => (
-            <tr key={x}>
-              <th scope="row">x = {x}</th>
               {domain.map((y) => (
-                <td key={y}>{cell(x * size + y)}</td>
+                <th key={y} scope="col">
+                  y = {y}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {domain.map((x) => (
+              <tr key={x}>
+                <th scope="row">x = {x}</th>
+                {domain.map((y) => (
+                  <td key={y}>{cell(x * size + y)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     )
   }
   return table.values.map((_, i) => (
@@ -176,11 +186,13 @@ export default function Counterexample({
         <div className="domain">
           <strong>Domain</strong>
           <code>{'{' + Array.from({ length: model.size }, (_, i) => i).join(', ') + '}'}</code>
-          {Object.entries(model.constants).map(([name, id]) => (
-            <code key={name}>
-              {name} = {id}
-            </code>
-          ))}
+          <div className="constants">
+            {Object.entries(model.constants).map(([name, id]) => (
+              <code key={name}>
+                {name} = {id}
+              </code>
+            ))}
+          </div>
         </div>
         {model.functions.map((f) =>
           f.values.map((v, i) => (

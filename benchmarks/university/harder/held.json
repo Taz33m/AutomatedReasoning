@@ -1,0 +1,221 @@
+[
+  {
+    "id": "independent-set",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x exists y Edge(x,y)",
+      "forall x forall y ((Chosen(x) and Chosen(y)) implies not Edge(x,y))",
+      "exists x exists y (Chosen(x) and Chosen(y) and x != y)",
+      "exists x exists y (not Chosen(x) and not Chosen(y) and x != y)"
+    ],
+    "hypothesis": "forall x (not Chosen(x) implies (exists y (Chosen(y) and Edge(x,y))))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "independent-complement",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x exists y Edge(x,y)",
+      "forall x forall y ((Chosen(x) and Chosen(y)) implies not Edge(x,y))",
+      "exists x exists y (Chosen(x) and Chosen(y) and x != y)",
+      "exists x exists y (not Chosen(x) and not Chosen(y) and x != y)"
+    ],
+    "hypothesis": "forall x (Chosen(x) implies (exists y (not Chosen(y) and Edge(x,y))))",
+    "expected": "proved"
+  },
+  {
+    "id": "bipartite-triangle",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x forall y (Edge(x,y) implies (Left(x) iff not Left(y)))",
+      "forall x exists y exists z (y != z and Edge(x,y) and Edge(x,z))"
+    ],
+    "hypothesis": "forall x forall y forall z ((Edge(x,y) and Edge(y,z)) implies not Edge(z,x))",
+    "expected": "proved"
+  },
+  {
+    "id": "bipartite-coverage",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x forall y (Edge(x,y) implies (Left(x) iff not Left(y)))",
+      "forall x exists y exists z (y != z and Edge(x,y) and Edge(x,z))"
+    ],
+    "hypothesis": "forall x forall y ((Left(x) and not Left(y)) implies Edge(x,y))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "linkage-square",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x forall y (x != y implies (exists z (Edge(x,z) and Edge(y,z))))",
+      "forall x forall y forall z forall w ((x != y and Edge(x,z) and Edge(y,z) and Edge(x,w) and Edge(y,w)) implies z = w)",
+      "exists x exists y (x != y and not Edge(x,y))"
+    ],
+    "hypothesis": "forall a forall b forall c forall d ((Edge(a,b) and Edge(b,c) and Edge(c,d) and Edge(d,a)) implies (a = c or b = d))",
+    "expected": "proved"
+  },
+  {
+    "id": "linkage-degree",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "forall x forall y (x != y implies (exists z (Edge(x,z) and Edge(y,z))))",
+      "forall x forall y forall z forall w ((x != y and Edge(x,z) and Edge(y,z) and Edge(x,w) and Edge(y,w)) implies z = w)",
+      "exists x exists y (x != y and not Edge(x,y))"
+    ],
+    "hypothesis": "forall x forall a forall b forall c ((Edge(x,a) and Edge(x,b) and Edge(x,c)) implies (a = b or a = c or b = c))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "party-5",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "exists a exists b exists c exists d exists e (a != b and a != c and a != d and a != e and b != c and b != d and b != e and c != d and c != e and d != e)"
+    ],
+    "hypothesis": "exists x exists y exists z (x != y and x != z and y != z and ((Edge(x,y) and Edge(y,z) and Edge(z,x)) or (not Edge(x,y) and not Edge(y,z) and not Edge(z,x))))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "party-6",
+    "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "exists a exists b exists c exists d exists e exists f (a != b and a != c and a != d and a != e and a != f and b != c and b != d and b != e and b != f and c != d and c != e and c != f and d != e and d != f and e != f)"
+    ],
+    "hypothesis": "exists x exists y exists z (x != y and x != z and y != z and ((Edge(x,y) and Edge(y,z) and Edge(z,x)) or (not Edge(x,y) and not Edge(y,z) and not Edge(z,x))))",
+    "expected": "proved"
+  },
+  {
+    "id": "representative-test",
+    "axioms": [
+      "forall x Same(x,x)",
+      "forall x forall y (Same(x,y) implies Same(y,x))",
+      "forall x forall y forall z ((Same(x,y) and Same(y,z)) implies Same(x,z))",
+      "forall x exists y (x != y and Same(x,y))",
+      "exists x exists y not Same(x,y)",
+      "forall x Same(x,pick(x))",
+      "forall x forall y (Same(x,y) implies pick(x) = pick(y))"
+    ],
+    "hypothesis": "forall x forall y (pick(x) = pick(y) implies Same(x,y))",
+    "expected": "proved"
+  },
+  {
+    "id": "class-rows",
+    "axioms": [
+      "forall y exists x Member(x,y)",
+      "forall x forall y forall z ((Member(x,z) and Member(y,z)) implies (forall w (Member(x,w) iff Member(y,w))))",
+      "forall x exists a exists b (Member(x,a) and Member(x,b) and a != b)",
+      "exists x exists y not Member(x,y)"
+    ],
+    "hypothesis": "(forall x Member(x,x)) and (forall x forall y (Member(x,y) implies Member(y,x))) and (forall x forall y forall z ((Member(x,y) and Member(y,z)) implies Member(x,z)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "dance-return",
+    "axioms": [
+      "forall x forall y (turn(x) = turn(y) implies x = y)",
+      "forall x (Front(x) iff not Front(turn(x)))",
+      "forall x turn(turn(x)) != x"
+    ],
+    "hypothesis": "forall x turn(turn(turn(turn(x)))) = x",
+    "expected": "counterexample"
+  },
+  {
+    "id": "dance-reverse",
+    "axioms": [
+      "forall x forall y (turn(x) = turn(y) implies x = y)",
+      "forall x (Front(x) iff not Front(turn(x)))",
+      "forall x turn(turn(x)) != x",
+      "forall x turn(turn(turn(turn(turn(turn(x)))))) = x",
+      "forall x turn(back(x)) = x"
+    ],
+    "hypothesis": "forall x back(x) = turn(turn(turn(turn(turn(x)))))",
+    "expected": "proved"
+  },
+  {
+    "id": "lattice-order",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(x,meet(y,z)) = meet(meet(x,y),z)",
+      "forall x forall y forall z join(x,join(y,z)) = join(join(x,y),z)",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "exists x exists y (meet(x,y) != x and meet(x,y) != y)"
+    ],
+    "hypothesis": "forall x forall y (meet(x,y) = x iff join(x,y) = y)",
+    "expected": "proved"
+  },
+  {
+    "id": "lattice-distribution",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(x,meet(y,z)) = meet(meet(x,y),z)",
+      "forall x forall y forall z join(x,join(y,z)) = join(join(x,y),z)",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "exists x exists y (meet(x,y) != x and meet(x,y) != y)"
+    ],
+    "hypothesis": "forall x forall y forall z meet(x,join(y,z)) = join(meet(x,y),meet(x,z))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "seating-arrivals",
+    "axioms": [
+      "Adam != Beth and Adam != Carlos and Adam != Dan and Adam != Elise and Beth != Carlos and Beth != Dan and Beth != Elise and Carlos != Dan and Carlos != Elise and Dan != Elise",
+      "forall x (x = Adam or x = Beth or x = Carlos or x = Dan or x = Elise)",
+      "First != Second and First != Third and First != Fourth and First != Fifth and Second != Third and Second != Fourth and Second != Fifth and Third != Fourth and Third != Fifth and Fourth != Fifth",
+      "forall x forall y (right(x) = right(y) implies x = y)",
+      "forall x right(x) != x",
+      "forall x right(right(x)) != x",
+      "forall x forall y (Beside(x,y) iff (right(x) = y or right(y) = x))",
+      "Beside(Second,First)",
+      "Beside(Third,First) or Beside(Third,Second)",
+      "Beside(Fourth,First) or Beside(Fourth,Second) or Beside(Fourth,Third)",
+      "Beside(Fifth,First) or Beside(Fifth,Second) or Beside(Fifth,Third) or Beside(Fifth,Fourth)",
+      "(Beth = First implies Elise = Second) and (Beth = Second implies (Elise = First or Elise = Third)) and (Beth = Third implies (Elise = Second or Elise = Fourth)) and (Beth = Fourth implies (Elise = Third or Elise = Fifth)) and (Beth = Fifth implies Elise = Fourth)",
+      "not Beside(Beth,Elise)",
+      "Beside(Second,Fifth)",
+      "Fifth != Carlos and Fifth != Beth and Fifth != Elise",
+      "Adam = Fourth",
+      "not Beside(Adam,Beth) and not Beside(Adam,Carlos)"
+    ],
+    "hypothesis": "First = Carlos and Second = Beth",
+    "expected": "proved"
+  },
+  {
+    "id": "seating-orientation",
+    "axioms": [
+      "Adam != Beth and Adam != Carlos and Adam != Dan and Adam != Elise and Beth != Carlos and Beth != Dan and Beth != Elise and Carlos != Dan and Carlos != Elise and Dan != Elise",
+      "forall x (x = Adam or x = Beth or x = Carlos or x = Dan or x = Elise)",
+      "First != Second and First != Third and First != Fourth and First != Fifth and Second != Third and Second != Fourth and Second != Fifth and Third != Fourth and Third != Fifth and Fourth != Fifth",
+      "forall x forall y (right(x) = right(y) implies x = y)",
+      "forall x right(x) != x",
+      "forall x right(right(x)) != x",
+      "forall x forall y (Beside(x,y) iff (right(x) = y or right(y) = x))",
+      "Beside(Second,First)",
+      "Beside(Third,First) or Beside(Third,Second)",
+      "Beside(Fourth,First) or Beside(Fourth,Second) or Beside(Fourth,Third)",
+      "Beside(Fifth,First) or Beside(Fifth,Second) or Beside(Fifth,Third) or Beside(Fifth,Fourth)",
+      "(Beth = First implies Elise = Second) and (Beth = Second implies (Elise = First or Elise = Third)) and (Beth = Third implies (Elise = Second or Elise = Fourth)) and (Beth = Fourth implies (Elise = Third or Elise = Fifth)) and (Beth = Fifth implies Elise = Fourth)",
+      "not Beside(Beth,Elise)",
+      "Beside(Second,Fifth)",
+      "Fifth != Carlos and Fifth != Beth and Fifth != Elise",
+      "Adam = Fourth",
+      "not Beside(Adam,Beth) and not Beside(Adam,Carlos)"
+    ],
+    "hypothesis": "right(Adam) = Elise",
+    "expected": "counterexample"
+  }
+]

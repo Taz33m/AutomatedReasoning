@@ -1,0 +1,296 @@
+[
+  {
+    "id": "names-4",
+    "axioms": [
+      "A != B and A != C and A != D and B != C and B != D and C != D"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "profiles-4",
+    "axioms": [
+      "not P0(A) and not P1(A)",
+      "P0(B) and not P1(B)",
+      "not P0(C) and P1(C)",
+      "P0(D) and P1(D)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "orbit-4",
+    "axioms": [
+      "next(next(next(next(A)))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "order-4",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "names-5",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and B != C and B != D and B != E and C != D and C != E and D != E"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "profiles-5",
+    "axioms": [
+      "not P0(A) and not P1(A) and not P2(A)",
+      "P0(B) and not P1(B) and not P2(B)",
+      "not P0(C) and P1(C) and not P2(C)",
+      "P0(D) and P1(D) and not P2(D)",
+      "not P0(E) and not P1(E) and P2(E)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "orbit-5",
+    "axioms": [
+      "next(next(next(next(next(A))))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A",
+      "next(next(next(next(A)))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "order-5",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D) and R(D,E)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "names-6",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and B != C and B != D and B != E and B != F and C != D and C != E and C != F and D != E and D != F and E != F"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "profiles-6",
+    "axioms": [
+      "not P0(A) and not P1(A) and not P2(A)",
+      "P0(B) and not P1(B) and not P2(B)",
+      "not P0(C) and P1(C) and not P2(C)",
+      "P0(D) and P1(D) and not P2(D)",
+      "not P0(E) and not P1(E) and P2(E)",
+      "P0(F) and not P1(F) and P2(F)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "orbit-6",
+    "axioms": [
+      "next(next(next(next(next(next(A)))))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A",
+      "next(next(next(next(A)))) != A",
+      "next(next(next(next(next(A))))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "order-6",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D) and R(D,E) and R(E,F)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "names-7",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and A != G and B != C and B != D and B != E and B != F and B != G and C != D and C != E and C != F and C != G and D != E and D != F and D != G and E != F and E != G and F != G"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "profiles-7",
+    "axioms": [
+      "not P0(A) and not P1(A) and not P2(A)",
+      "P0(B) and not P1(B) and not P2(B)",
+      "not P0(C) and P1(C) and not P2(C)",
+      "P0(D) and P1(D) and not P2(D)",
+      "not P0(E) and not P1(E) and P2(E)",
+      "P0(F) and not P1(F) and P2(F)",
+      "not P0(G) and P1(G) and P2(G)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "orbit-7",
+    "axioms": [
+      "next(next(next(next(next(next(next(A))))))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A",
+      "next(next(next(next(A)))) != A",
+      "next(next(next(next(next(A))))) != A",
+      "next(next(next(next(next(next(A)))))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "order-7",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D) and R(D,E) and R(E,F) and R(F,G)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "names-8",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and A != G and A != H and B != C and B != D and B != E and B != F and B != G and B != H and C != D and C != E and C != F and C != G and C != H and D != E and D != F and D != G and D != H and E != F and E != G and E != H and F != G and F != H and G != H"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 8
+  },
+  {
+    "id": "profiles-8",
+    "axioms": [
+      "not P0(A) and not P1(A) and not P2(A)",
+      "P0(B) and not P1(B) and not P2(B)",
+      "not P0(C) and P1(C) and not P2(C)",
+      "P0(D) and P1(D) and not P2(D)",
+      "not P0(E) and not P1(E) and P2(E)",
+      "P0(F) and not P1(F) and P2(F)",
+      "not P0(G) and P1(G) and P2(G)",
+      "P0(H) and P1(H) and P2(H)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 8
+  },
+  {
+    "id": "orbit-8",
+    "axioms": [
+      "next(next(next(next(next(next(next(next(A)))))))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A",
+      "next(next(next(next(A)))) != A",
+      "next(next(next(next(next(A))))) != A",
+      "next(next(next(next(next(next(A)))))) != A",
+      "next(next(next(next(next(next(next(A))))))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 8
+  },
+  {
+    "id": "order-8",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D) and R(D,E) and R(E,F) and R(F,G) and R(G,H)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 8
+  },
+  {
+    "id": "names-9",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and A != G and A != H and A != I and B != C and B != D and B != E and B != F and B != G and B != H and B != I and C != D and C != E and C != F and C != G and C != H and C != I and D != E and D != F and D != G and D != H and D != I and E != F and E != G and E != H and E != I and F != G and F != H and F != I and G != H and G != I and H != I"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 9
+  },
+  {
+    "id": "profiles-9",
+    "axioms": [
+      "not P0(A) and not P1(A) and not P2(A) and not P3(A)",
+      "P0(B) and not P1(B) and not P2(B) and not P3(B)",
+      "not P0(C) and P1(C) and not P2(C) and not P3(C)",
+      "P0(D) and P1(D) and not P2(D) and not P3(D)",
+      "not P0(E) and not P1(E) and P2(E) and not P3(E)",
+      "P0(F) and not P1(F) and P2(F) and not P3(F)",
+      "not P0(G) and P1(G) and P2(G) and not P3(G)",
+      "P0(H) and P1(H) and P2(H) and not P3(H)",
+      "not P0(I) and not P1(I) and not P2(I) and P3(I)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 9
+  },
+  {
+    "id": "orbit-9",
+    "axioms": [
+      "next(next(next(next(next(next(next(next(next(A))))))))) = A",
+      "next(A) != A",
+      "next(next(A)) != A",
+      "next(next(next(A))) != A",
+      "next(next(next(next(A)))) != A",
+      "next(next(next(next(next(A))))) != A",
+      "next(next(next(next(next(next(A)))))) != A",
+      "next(next(next(next(next(next(next(A))))))) != A",
+      "next(next(next(next(next(next(next(next(A)))))))) != A"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 9
+  },
+  {
+    "id": "order-9",
+    "axioms": [
+      "forall x not R(x,x)",
+      "forall x forall y forall z ((R(x,y) and R(y,z)) implies R(x,z))",
+      "R(A,B) and R(B,C) and R(C,D) and R(D,E) and R(E,F) and R(F,G) and R(G,H) and R(H,I)"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample",
+    "minimum": 9
+  }
+]

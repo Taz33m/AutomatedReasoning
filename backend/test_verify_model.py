@@ -68,7 +68,7 @@ class VerifyModelTests(unittest.TestCase):
         goal = "P(f(A))"
         self.assertTrue(verify_model([], goal, m))
         for changes in (
-            [{"size": n} for n in (True, 0, 4, 2.0, None)]
+            [{"size": n} for n in (True, 0, 9, 2.0, None)]
             + [{"constants": c} for c in ({}, {"A": False}, {"A": 2}, {"A": 0, "B": 0})]
             + [
                 {"functions": []},
@@ -89,6 +89,11 @@ class VerifyModelTests(unittest.TestCase):
         ):
             with self.subTest(changes=changes):
                 self.assertFalse(verify_model([], goal, {**m, **changes}))
+
+    def test_domain_bounds_even_without_tables(self):
+        for size in range(1, 9):
+            self.assertTrue(verify_model([], "false", model(size=size)))
+        self.assertFalse(verify_model([], "false", model(size=9)))
 
     def test_signature_is_exact_even_in_skipped_branches(self):
         p = table("P", 0, False)

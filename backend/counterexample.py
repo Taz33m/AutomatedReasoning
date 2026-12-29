@@ -30,6 +30,7 @@ class Search:
     def __init__(self, clauses, size):
         self.domain = range(size)
         self.clauses = [(c, sorted(c.get_variables())) for c in clauses]
+        self.clauses.sort(key=lambda item: (len(item[0].literals), len(item[1])))
         self.work = MAX_WORK
         self.cells = {}
 
@@ -44,28 +45,73 @@ class Search:
             return point[0] == point[1]
         return self.cells[kind, name, point]
 
-    def satisfies(self):
-        for clause, variables in self.clauses:
-            for values in product(self.domain, repeat=len(variables)):
-                env = dict(zip(variables, values))
-                if not any(
-                    self.read("pred", lit.predicate, lit.terms, env) != lit.negated
-                    for lit in clause.literals
-                ):
-                    return False
-        return True
+    def instances(self, start, offset):
+        for index in range(start, len(self.clauses)):
+            clause, variables = self.clauses[index]
+            for row in range(offset, len(self.domain) ** len(variables)):
+                env, rest = {}, row
+                for var in reversed(variables):
+                    rest, env[var] = divmod(rest, len(self.domain))
+                yield index, row, clause, env
+            offset = 0
 
-    def solve(self):
-        try:
-            return self.satisfies()
-        except KeyError as missing:
-            # First unassigned table entry, including private Skolem witnesses.
-            (key,) = missing.args
+    def solve(self, start=0, offset=0, used=0):
+        # Earlier instances are already true under the parent assignment.
+        # Look for forced predicates before guessing the next truth value.
+        guess = None
+        for index, row, clause, env in self.instances(start, offset):
+            # A deferred guess leaves its row open. Resume there after
+            # every assignment, even if a later row forced the value.
+            resume = guess[:2] if guess is not None else (index, row)
+            first = None
+            for literal in clause.literals:
+                try:
+                    if (
+                        self.read("pred", literal.predicate, literal.terms, env)
+                        != literal.negated
+                    ):
+                        break
+                except KeyError as missing:
+                    (key,) = missing.args
+                    if key[0] != "pred":
+                        # A term must have a value before we know the affected
+                        # predicate cell. A prior unresolved row still needs checking.
+                        return self.branch(key, used, *resume)
+                    if first is not None:
+                        if guess is None:
+                            guess = index, row, first[0]
+                        break
+                    first = key, not literal.negated
+            else:
+                if first is None:
+                    return False
+                # This is the only possible way to satisfy the clause.
+                key, value = first
+                return self.branch(key, used, *resume, forced=value)
+        if guess is None:
+            return True
+        index, row, key = guess
+        return self.branch(key, used, index, row)
+
+    def branch(self, key, used, index, row, forced=None):
         if len(self.cells) >= 256:
             raise SearchLimit
-        for value in (False, True) if key[0] == "pred" else self.domain:
+        kind, _, args = key
+        # All object labels beyond the highest label used in assigned
+        # cells and the current arguments are interchangeable.
+        used = max(used, max(args, default=-1) + 1)
+        if kind == "pred":
+            choices = (False, True) if forced is None else (forced,)
+        else:
+            choices = self.domain[: used + 1]
+            if kind == "const":
+                # Try distinct witnesses before merging names. Aliases are
+                # still explored on backtracking.
+                choices = reversed(choices)
+        for value in choices:
             self.cells[key] = value
-            if self.solve():
+            seen = used if kind == "pred" else max(used, value + 1)
+            if self.solve(index, row, seen):
                 return True
         del self.cells[key]
         return False
@@ -102,16 +148,24 @@ def find_counterexample(axioms, hypothesis):
             clauses.extend(parser.convert(formula, negate=i == len(axioms)))
             if len(clauses) > MAX_CLAUSES:
                 raise SearchLimit
+        limited = False
         for size in DOMAIN_SIZES:
             if len(constants) + sum(size**n for n in arities.values()) > MAX_ENTRIES:
                 return None, "table_limit"
             search = Search(clauses, size)
-            if search.solve():
+            try:
+                found = search.solve()
+            except SearchLimit:
+                # A larger domain can satisfy the same constraints with less
+                # backtracking. Track gaps rather than claiming exhaustion.
+                limited = True
+                continue
+            if found:
                 model = search.export(arities, constants)
                 if verify_model(axioms, hypothesis, model):
                     return model, "verified"
                 return None, "unverified"
-        return None, "bounded"
+        return None, "work_limit" if limited else "bounded"
     except (SearchLimit, SizeLimit):
         return None, "work_limit"
 
@@ -120,7 +174,7 @@ STOP = {
     "work_limit": "The counterexample search reached its work limit.",
     "table_limit": "The model tables would exceed 128 entries.",
     "unverified": "A candidate failed verification. No counterexample is certified.",
-    "bounded": "No counterexample found with up to three objects. Larger domains remain open.",
+    "bounded": "No counterexample found with up to eight objects. Larger domains remain open.",
 }
 
 

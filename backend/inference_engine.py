@@ -16,7 +16,13 @@ from logic_parser import (
 )
 from unification import Unification
 
-STRATEGIES = ("unit_preference", "size_weight", "breadth_first", "set_of_support")
+STRATEGIES = (
+    "unit_preference",
+    "size_weight",
+    "breadth_first",
+    "set_of_support",
+    "literal_selection",
+)
 MAX_AXIOMS = 24
 MAX_ITERATIONS = 1000
 MAX_CLAUSES = 384
@@ -137,20 +143,31 @@ def identity_rules(arities):
 CASE = Literal("$case", ())
 
 
-def split_equivalence(parser, formula):
+def goal_clauses(parser, formula):
     """Negating a closed equivalence requires one side true and the other false.
 
     A fresh proposition selects the direction. Resolve its two unit consequences
     only at the end, keeping both derivations in the same replayable proof.
     """
-    _, left, right = formula
+    body, binders = formula, []
+    while body[0] == "forall":
+        binders.append(body[1])
+        body = body[2]
+    if body[0] != "iff":
+        yield from parser.convert(formula, negate=True)
+        return
+    _, left, right = body
     for guard, positive, negative in (
         (CASE.negate(), left, right),
         (CASE, right, left),
     ):
-        for node, negative_sign in ((positive, False), (negative, True)):
-            for clause in parser.convert(node, negate=negative_sign):
-                yield Clause((*clause.literals, guard))
+        # Keep each pair of operands in one scope, with a common
+        # counterexample tuple for this direction of the implication.
+        direction = ("implies", positive, negative)
+        for name in reversed(binders):
+            direction = ("forall", name, direction)
+        for clause in parser.convert(direction, negate=True):
+            yield Clause((*clause.literals, guard))
 
 
 def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
@@ -159,10 +176,7 @@ def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
     seeds = []
     for i, formula in enumerate(formulas):
         goal = i == len(axioms)
-        if goal and formula[0] == "iff":
-            clauses = split_equivalence(parser, formula)
-        else:
-            clauses = parser.convert(formula, negate=goal)
+        clauses = goal_clauses(parser, formula) if goal else parser.convert(formula)
         for clause in clauses:
             seeds.append(
                 ProofStep(
@@ -183,7 +197,29 @@ def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
     return seeds
 
 
-def resolve(first: Clause, second: Clause, i: int, j: int):
+def selected_pivot(literals):
+    """Limit branching before trying to unify a pair of clauses."""
+    if CASE in literals or CASE.negate() in literals:
+        # Within a direction of an equivalence, try to instantiate the
+        # broadest literal first. The selector itself is resolved last.
+        return max(
+            (lit for lit in literals if lit.predicate != "$case"),
+            key=lambda lit: (
+                len(lit.get_variables()),
+                sum(t.weight for t in lit.terms),
+            ),
+            default=None,
+        )
+    # Otherwise resolve a specific negative premise first. A positive
+    # clause can supply any of its literals to satisfy that premise.
+    return min(
+        (lit for lit in reversed(literals) if lit.negated),
+        key=lambda lit: len(lit.get_variables()),
+        default=None,
+    )
+
+
+def resolve(first: Clause, second: Clause, i: int, j: int, *, select=False):
     """Resolve one complementary pair at a time, after making scopes disjoint."""
     if (len(first.literals) > 1 or len(second.literals) > 1) and (
         (CASE in first.literals and CASE.negate() in second.literals)
@@ -193,8 +229,14 @@ def resolve(first: Clause, second: Clause, i: int, j: int):
     left, right, renaming = Unification.standardize_apart(
         first.literals, second.literals
     )
+    first_pivot = selected_pivot(left) if select else None
+    second_pivot = selected_pivot(right) if select else None
     for a, x in enumerate(left):
+        if first_pivot is not None and x != first_pivot:
+            continue
         for b, y in enumerate(right):
+            if second_pivot is not None and y != second_pivot:
+                continue
             sub = Unification.unify_literals(x, y)
             if sub is None:
                 continue
@@ -301,7 +343,7 @@ class InferenceEngine:
             ):
                 return 1
             return 2
-        if self.heuristic == "size_weight":
+        if self.heuristic in ("size_weight", "literal_selection"):
             return sum(
                 1 + sum(t.weight for t in lit.terms)
                 for lit in step.clause.literals
@@ -370,7 +412,13 @@ class InferenceEngine:
 
     def _resolve_pair(self, j, i):
         first, second = self.proof_steps[j], self.proof_steps[i]
-        for step in resolve(first.clause, second.clause, j, i):
+        for step in resolve(
+            first.clause,
+            second.clause,
+            j,
+            i,
+            select=self.heuristic == "literal_selection",
+        ):
             if reason := self._add(step):
                 return reason
         return None

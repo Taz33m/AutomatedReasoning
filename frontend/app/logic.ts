@@ -3,6 +3,7 @@ export const strategies = {
   unit_preference: ['Unit preference', 'Prefer shallow unit clauses, then concrete facts.'],
   size_weight: ['Size weight', 'Prioritize smaller clauses and simpler terms.'],
   breadth_first: ['Breadth first', 'Process clauses in the order they were generated.'],
+  literal_selection: ['Literal selection', 'Limit which literals can cancel to reduce branching.'],
   set_of_support: [
     'Set of support',
     'Start from the negated hypothesis, then search unrestricted.',
@@ -25,7 +26,7 @@ export type Step = {
 export type Table<T> = { name: string; arity: number; values: T[] }
 export type Certificate = Problem & {
   model: {
-    size: 1 | 2 | 3
+    size: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
     constants: Record<string, number>
     predicates: Table<boolean>[]
     functions: Table<number>[]

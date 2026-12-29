@@ -35,6 +35,7 @@ test('replay a resolution and jump to its parents', async ({ page, context }) =>
   await button(page, 'Steps').click()
   await page.getByRole('button', { name: /Syntax/ }).click()
   await expect(page.getByRole('dialog')).toContainText('Free variables')
+  await expect(page.getByRole('dialog')).toContainText('up to eight objects')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
@@ -175,7 +176,7 @@ test('inspect a witness, recheck edits, export and prove the converse', async ({
   await expect(save).toBeVisible()
 })
 
-test('failed edits keep the last checked model, and larger domains stay open', async ({ page }) => {
+test('failed edits keep the last checked model', async ({ page }) => {
   await page.goto('/')
   await page.route('**/api/evaluate', (route) => route.abort(), { times: 1 })
   const cell = button(page, 'Trusts(0, 1)')
@@ -186,6 +187,10 @@ test('failed edits keep the last checked model, and larger domains stay open', a
     await page.setViewportSize({ width, height: 820 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
+})
+
+test('find and edit a four-object model, then exceed the table limit', async ({ page }) => {
+  await page.goto('/')
   await field(page, 'Axiom 1').fill('P(A) and not P(B) and not P(C) and Q(B) and not Q(C)')
   await field(page, 'Hypothesis').fill('false')
   await button(page, 'Run proof').click()
@@ -194,9 +199,76 @@ test('failed edits keep the last checked model, and larger domains stay open', a
     'P(A) and not P(B) and not P(C) and Q(B) and not Q(C) and Q(A) and P(D) and not Q(D)',
   )
   await button(page, 'Run proof').click()
-  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
-  await expect(page.getByText(/Larger domains remain open/)).toBeVisible()
+  await expect(page.locator('.domain')).toContainText('{0, 1, 2, 3}')
+  await expect(button(page, 'Save JSON')).toBeVisible()
+  await button(page, 'P(3)').click()
+  await expect(page.getByText(/Axiom 1 is false/)).toBeVisible()
   await expect(button(page, 'Save JSON')).toHaveCount(0)
+  await button(page, 'Reset').click()
+  await expect(button(page, 'Save JSON')).toBeVisible()
+
+  // P forces two objects. R alone then needs 2^7 entries.
+  await field(page, 'Axiom 1').fill('P(A) and not P(B)')
+  await field(page, 'Hypothesis').fill('R(A,A,A,A,A,A,A)')
+  await button(page, 'Run proof').click()
+  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
+  await expect(page.locator('.verdict')).toContainText('128 entries')
+  await expect(button(page, 'Save JSON')).toHaveCount(0)
+})
+
+test('reverse a link in Four seats on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  await button(page, 'Examples').click()
+  await page.getByRole('dialog').getByRole('button', { name: /Four seats/ }).click()
+  const seats = page.getByRole('table', { name: 'Next' })
+  await expect(seats.getByRole('button', { pressed: true })).toHaveCount(4)
+  await expect(button(page, 'Next(0, 1)')).toHaveAttribute('aria-pressed', 'true')
+  const reverse = button(page, 'Next(1, 0)')
+  await expect(reverse).toHaveAttribute('aria-pressed', 'false')
+  await reverse.click()
+  await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'True'])
+  await expect(button(page, 'Save JSON')).toHaveCount(0)
+  await button(page, 'Reset').click()
+  await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'False'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test.describe('eight-object relation', () => {
+  test.use({ hasTouch: true })
+
+  test('scroll to the last column on a phone and recheck a tap', async ({ page }) => {
+    await page.goto('/')
+    const names = [...'ABCDEFGH']
+    const pairs = names.flatMap((x, i) => names.slice(i + 1).map((y) => `${x} != ${y}`))
+    await field(page, 'Axiom 1').fill(pairs.join(' and '))
+    await field(page, 'Hypothesis').fill('Edge(H,H)')
+    await button(page, 'Run proof').click()
+    const grid = page.getByRole('table', { name: 'Edge' })
+    const cell = button(page, 'Edge(7, 7)')
+    await expect(grid.getByRole('button')).toHaveCount(64)
+    await expect(cell).toHaveAttribute('aria-pressed', 'false')
+    await grid.scrollIntoViewIfNeeded()
+    await expect(cell).toBeInViewport({ ratio: 1 })
+
+    await page.setViewportSize({ width: 320, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    await button(page, 'Edge(7, 0)').scrollIntoViewIfNeeded()
+    await expect(cell).not.toBeInViewport()
+    await cell.scrollIntoViewIfNeeded()
+    await expect(cell).toBeInViewport({ ratio: 1 })
+    await expect(grid.getByRole('rowheader', { name: 'x = 7' })).toBeInViewport({ ratio: 1 })
+    const bounds = await cell.boundingBox()
+    expect(bounds?.width).toBeGreaterThanOrEqual(44)
+    expect(bounds?.height).toBeGreaterThanOrEqual(44)
+    await cell.tap()
+    await expect(cell).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.checks strong')).toHaveText(['True', 'True'])
+    await expect(button(page, 'Save JSON')).toHaveCount(0)
+    await button(page, 'Reset').tap()
+    await expect(cell).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(page, 'Save JSON')).toBeVisible()
+  })
 })
 
 test('substitute equals, then remove the identity and inspect the counterexample', async ({

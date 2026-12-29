@@ -39,6 +39,16 @@
   },
   {
     "axioms": [
+      "A != B and A != C and A != D and B != C and B != D and C != D",
+      "Next(A,B) and Next(B,C) and Next(C,D) and Next(D,A)"
+    ],
+    "description": "Four people sit around a table. If B is clockwise from A, must A be clockwise from B?",
+    "hypothesis": "Next(B,A)",
+    "hint": "Follow the four true cells clockwise. B comes after A, but C comes after B. Switch Next(1, 0) to true and check the conclusion.",
+    "name": "Four seats"
+  },
+  {
+    "axioms": [
       "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
       "R(A, B)",
       "R(B, C)"

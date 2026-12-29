@@ -150,11 +150,30 @@ class SearchTests(unittest.TestCase):
             with self.subTest(case=case["id"]):
                 result = decide(case["axioms"], case["hypothesis"])
                 if case["id"] == "four-objects":
-                    self.assertEqual(result["status"], "unknown")
-                    self.assertEqual(result["model_search"], "bounded")
+                    self.assertEqual(result["status"], "counterexample")
+                    self.assertEqual(result["counterexample"]["model"]["size"], 4)
+                    self.assertTrue(verify_model(**result["counterexample"]))
                 else:
                     self.assertEqual(result["status"], "proved")
                     self.check_replay(result["steps"])
+
+    def test_quantified_equivalence_shares_its_witness(self):
+        # A counterexample to a universally quantified equivalence needs
+        # both sides to disagree on the *same* object.
+        axioms = ["P(A)", "not P(B)", "Q(A)", "not Q(B)"]
+        r = decide(axioms, "forall x (P(x) iff Q(x))")
+        self.assertEqual(r["status"], "counterexample")
+        self.assertEqual(r["counterexample"]["model"]["size"], 3)
+        self.assertTrue(verify_model(**r["counterexample"]))
+        for goal in [
+            "forall x (P(x) iff P(x))",
+            "forall x (P(x) iff (not not P(x)))",
+            "forall x forall x (P(x) iff P(x))",
+            "forall x ((exists x P(x)) iff (exists z P(z)))",
+        ]:
+            result = decide([], goal)
+            self.assertTrue(result["proved"])
+            self.check_replay(result["steps"])
 
     def test_delayed_resolution_pairs_are_revisited(self):
         # Every clause excludes a different truth assignment. No initial
@@ -200,7 +219,12 @@ class SearchTests(unittest.TestCase):
                     self.assertEqual(
                         proved,
                         ex["name"]
-                        not in ("Missing premise", "Who trusts whom?", "Two roles"),
+                        not in (
+                            "Missing premise",
+                            "Who trusts whom?",
+                            "Two roles",
+                            "Four seats",
+                        ),
                     )
                     if proved:
                         self.check_replay(steps)
