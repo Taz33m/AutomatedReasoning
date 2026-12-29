@@ -1,6 +1,8 @@
 """Local Flask API for the resolution workbench."""
 
+import json
 import os
+from pathlib import Path
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -75,80 +77,16 @@ def parse_statement():
     )
 
 
+EXAMPLES = json.loads(
+    (Path(__file__).resolve().parent.parent / "examples.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
 @app.get("/api/examples")
 def get_examples():
-    return jsonify(
-        examples=[
-            {
-                "name": "Socrates",
-                "description": "Apply a universal rule to an individual.",
-                "axioms": [
-                    "forall x (Human(x) implies Mortal(x))",
-                    "Human(Socrates)",
-                ],
-                "hypothesis": "Mortal(Socrates)",
-            },
-            {
-                "name": "Transitivity",
-                "description": "Follow a relation across two links.",
-                "axioms": [
-                    "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
-                    "R(A, B)",
-                    "R(B, C)",
-                ],
-                "hypothesis": "R(A, C)",
-            },
-            {
-                "name": "Animal kingdom",
-                "description": "Chain two classification rules.",
-                "axioms": [
-                    "forall x (Dog(x) implies Animal(x))",
-                    "forall x (Animal(x) implies LivingThing(x))",
-                    "Dog(Rex)",
-                ],
-                "hypothesis": "LivingThing(Rex)",
-            },
-            {
-                "name": "Family tree",
-                "description": "Infer ancestry from parenthood.",
-                "axioms": [
-                    "forall x forall y (Parent(x, y) implies Ancestor(x, y))",
-                    "forall x forall y forall z ((Ancestor(x, y) and Ancestor(y, z)) implies Ancestor(x, z))",
-                    "Parent(Alice, Bob)",
-                    "Parent(Bob, Charlie)",
-                ],
-                "hypothesis": "Ancestor(Alice, Charlie)",
-            },
-            {
-                "name": "Number classes",
-                "description": "Trace inclusion from even integers to reals.",
-                "axioms": [
-                    "forall x (Even(x) implies Integer(x))",
-                    "forall x (Integer(x) implies Real(x))",
-                    "Even(Four)",
-                ],
-                "hypothesis": "Real(Four)",
-            },
-            {
-                "name": "Existential witness",
-                "description": "Use a function to witness an existential claim.",
-                "axioms": ["forall x Knows(x, mentor(x))"],
-                "hypothesis": "forall x exists y Knows(x, y)",
-            },
-            {
-                "name": "Missing premise",
-                "description": "See what happens when the search cannot close.",
-                "axioms": ["forall x (Dog(x) implies Mammal(x))", "Mammal(Rex)"],
-                "hypothesis": "Dog(Rex)",
-            },
-            {
-                "name": "Conflicting axioms",
-                "description": "Inspect a proof that never uses the hypothesis.",
-                "axioms": ["Open(Door)", "not Open(Door)"],
-                "hypothesis": "Raining",
-            },
-        ]
-    )
+    return jsonify(examples=EXAMPLES)
 
 
 @app.get("/api/health")

@@ -1,435 +1,449 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Play, Trash2, BookOpen, Settings, CheckCircle, XCircle, Clock } from 'lucide-react'
-import Image from 'next/image'
-import axios from 'axios'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FilePenLine,
+  Library,
+  ListTree,
+  LoaderCircle,
+  Play,
+  Plus,
+  X,
+} from 'lucide-react'
+import {
+  type Problem,
+  type ProblemError,
+  type Proof,
+  type Strategy,
+  operators,
+  strategies,
+} from './logic'
+import ProofPanel from './proof'
+import examples from '../../examples.json'
 
-const API_URL = 'http://localhost:5000/api'
+type Field = 'hypothesis' | `axioms.${number}`
+type State =
+  | { mode: 'initial' | 'idle' | 'searching' | 'unavailable' }
+  | { mode: 'invalid'; failure: ProblemError }
+  | { mode: 'done'; proof: Proof }
 
-interface Example {
-  name: string
-  description: string
-  axioms: string[]
-  hypothesis: string
-}
+const blank = { axioms: [''], hypothesis: '' }
+const fieldElement = (field: string) => document.getElementById(field) as HTMLTextAreaElement | null
 
-interface ProofResult {
-  proved: boolean
-  message: string
-  strategy: string
-  trace: string
-  statistics: {
-    iterations: number
-    clauses_generated: number
-    max_clause_size: number
-    heuristic_used: string
-  }
-  steps: Array<{
-    clause: string
-    operation: string
-    parent1: number | null
-    parent2: number | null
-    substitutions: Record<string, string>
-  }>
+function Guide() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  return (
+    <>
+      <button className="quiet guide" onClick={() => dialog.current?.showModal()}>
+        <BookOpen size={16} /> Syntax<span> guide</span>
+      </button>
+      <dialog ref={dialog} aria-labelledby="guide-title">
+        <div className="panel-header">
+          <h2 id="guide-title">Syntax guide</h2>
+          <button
+            className="icon"
+            aria-label="Close syntax guide"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <div className="guide-content">
+          <p>
+            Start predicates and constants with a capital letter. Use lowercase for variables and
+            functions.
+          </p>
+          <code>forall x (Human(x) implies Mortal(x))</code>
+          <code>Knows(Ada, mentor(Ada))</code>
+          <table>
+            <tbody>
+              {operators.map(([symbol, keyword, label]) => (
+                <tr key={symbol}>
+                  <td>{symbol}</td>
+                  <td>
+                    <code>{keyword}</code>
+                  </td>
+                  <td>{label}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Free variables mean “for all” in each formula. To prove that someone exists, write{' '}
+            <code>exists x Human(x)</code>.
+          </p>
+          <p>
+            Quantifiers extend to the end of the surrounding formula. From highest to lowest
+            precedence, use ¬, ∧, ∨, →, ↔. Group with parentheses.
+          </p>
+          <p>Equality and arithmetic are unsupported.</p>
+        </div>
+      </dialog>
+    </>
+  )
 }
 
 export default function Home() {
-  const [axioms, setAxioms] = useState<string[]>([''])
-  const [hypothesis, setHypothesis] = useState('')
-  const [strategy, setStrategy] = useState('hybrid')
-  const [result, setResult] = useState<ProofResult | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [examples, setExamples] = useState<Example[]>([])
-  const [showExamples, setShowExamples] = useState(false)
+  const [example, setExample] = useState<number | null>(0)
+  const [problem, setProblem] = useState<Problem>(examples[0])
+  const [strategy, setStrategy] = useState<Strategy>('hybrid')
+  const [state, setState] = useState<State>({ mode: 'initial' })
+  const active = useRef<Field>('axioms.0')
+  const request = useRef<AbortController | null>(null)
+  const library = useRef<HTMLDialogElement>(null)
+  const output = useRef<HTMLElement>(null)
+  const current = example === null ? null : examples[example]
+  const waiting = state.mode === 'initial' || state.mode === 'searching'
+  const failure = state.mode === 'invalid' ? state.failure : null
 
-  useEffect(() => {
-    fetchExamples()
+  const run = useCallback(async (input: Problem, method: Strategy, scroll = false) => {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setState({ mode: 'searching' })
+    try {
+      const response = await fetch('/api/prove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          axioms: input.axioms,
+          hypothesis: input.hypothesis,
+          strategy: method,
+        }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+      })
+      const data = await response.json()
+      if (controller.signal.aborted) return
+      if (!response.ok && data.status === 'invalid') {
+        setState({ mode: 'invalid', failure: data })
+        const field = fieldElement(data.field)
+        field?.focus()
+        if (data.column) field?.setSelectionRange(data.column - 1, data.column)
+        return
+      }
+      if (!response.ok) throw new Error()
+      setState({ mode: 'done', proof: data })
+      if (scroll && window.innerWidth < 900) {
+        requestAnimationFrame(() => output.current?.scrollIntoView({ block: 'start' }))
+      }
+    } catch {
+      if (!controller.signal.aborted) setState({ mode: 'unavailable' })
+    }
   }, [])
 
-  const fetchExamples = async () => {
-    try {
-      const response = await axios.get(`${API_URL}/examples`)
-      setExamples(response.data.examples)
-    } catch (error) {
-      console.error('Failed to fetch examples:', error)
+  useEffect(() => {
+    void run(examples[0], 'hybrid')
+    return () => request.current?.abort()
+  }, [run])
+
+  function choose(index: number) {
+    const n = (index + examples.length) % examples.length
+    library.current?.close()
+    setExample(n)
+    setProblem(examples[n])
+    active.current = 'axioms.0'
+    void run(examples[n], strategy)
+  }
+
+  function invalidate() {
+    request.current?.abort()
+    setState({ mode: 'idle' })
+  }
+
+  function edit(input: Problem, focus?: Field) {
+    invalidate()
+    setExample(null)
+    setProblem(input)
+    if (focus) {
+      active.current = focus
+      requestAnimationFrame(() => fieldElement(focus)?.focus())
     }
   }
 
-  const addAxiom = () => {
-    setAxioms([...axioms, ''])
-  }
-
-  const removeAxiom = (index: number) => {
-    setAxioms(axioms.filter((_, i) => i !== index))
-  }
-
-  const updateAxiom = (index: number, value: string) => {
-    const newAxioms = [...axioms]
-    newAxioms[index] = value
-    setAxioms(newAxioms)
-  }
-
-  const loadExample = (example: Example) => {
-    setAxioms(example.axioms)
-    setHypothesis(example.hypothesis)
-    setShowExamples(false)
-  }
-
-  const prove = async () => {
-    setLoading(true)
-    setResult(null)
-
-    try {
-      const response = await axios.post(`${API_URL}/prove`, {
-        axioms: axioms.filter(a => a.trim() !== ''),
-        hypothesis,
-        strategy
+  function change(field: Field, value: string) {
+    if (field === 'hypothesis') edit({ ...problem, hypothesis: value })
+    else
+      edit({
+        ...problem,
+        axioms: problem.axioms.map((a, i) => (field === `axioms.${i}` ? value : a)),
       })
-      setResult(response.data)
-    } catch (error: any) {
-      setResult({
-        proved: false,
-        message: error.response?.data?.error || 'Failed to connect to server',
-        strategy: strategy,
-        trace: error.response?.data?.traceback || '',
-        statistics: {
-          iterations: 0,
-          clauses_generated: 0,
-          max_clause_size: 0,
-          heuristic_used: strategy
-        },
-        steps: []
-      })
-    } finally {
-      setLoading(false)
-    }
   }
 
-  const clear = () => {
-    setAxioms([''])
-    setHypothesis('')
-    setResult(null)
+  function insert(symbol: string) {
+    const field = active.current
+    const target = fieldElement(field)
+    if (!target) return
+    const { selectionStart: start, selectionEnd: end, value } = target
+    const token = ['∀', '∃', '¬'].includes(symbol) ? symbol : ` ${symbol} `
+    change(field, value.slice(0, start) + token + value.slice(end))
+    requestAnimationFrame(() => {
+      target.focus()
+      target.setSelectionRange(start + token.length, start + token.length)
+    })
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-100 to-violet-50">
-      {/* Header */}
-      <header className="border-b border-accent/20 bg-white/90 backdrop-blur-sm sticky top-0 z-10 shadow-lg shadow-violet-500/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="h-1 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 absolute top-0 left-0 right-0"></div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="relative">
-                <Image src="/shield.png" alt="Shield Logo" width={48} height={48} className="drop-shadow-lg" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600" style={{fontFamily: 'Inter, sans-serif', letterSpacing: '0.02em'}}>HYBRID <span className="font-light">Theorem Prover</span></h1>
-                <p className="text-sm text-violet-600/70 font-medium">Resolution-based automated reasoning</p>
-              </div>
-            </div>
+  function row(value: string, index?: number) {
+    const field: Field = index === undefined ? 'hypothesis' : `axioms.${index}`
+    const invalid = failure?.field === field
+    const label = index === undefined ? 'Hypothesis' : `Axiom ${index + 1}`
+    return (
+      <div key={field}>
+        <div className={`formula ${invalid ? 'invalid' : ''}`}>
+          <span aria-hidden>{index === undefined ? '⊢' : index + 1}</span>
+          <textarea
+            rows={1}
+            aria-label={label}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? 'field-error' : undefined}
+            id={field}
+            value={value}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onFocus={() => {
+              active.current = field
+            }}
+            onChange={(e) => change(field, e.target.value)}
+            placeholder={index === undefined ? 'Mortal(Socrates)' : 'Enter an axiom'}
+          />
+          {index !== undefined && (
             <button
-              onClick={() => setShowExamples(!showExamples)}
-              className="flex items-center space-x-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/80 transition-colors"
+              className="icon"
+              aria-label={`Remove axiom ${index + 1}`}
+              onClick={() => {
+                const axioms = problem.axioms.filter((_, i) => i !== index)
+                edit(
+                  { ...problem, axioms },
+                  axioms.length ? `axioms.${Math.min(index, axioms.length - 1)}` : 'hypothesis',
+                )
+              }}
             >
-              <BookOpen className="h-5 w-5" />
-              <span>Examples</span>
+              <X size={15} />
+            </button>
+          )}
+        </div>
+        {invalid && (
+          <p className="field-error" role="alert" id="field-error">
+            {failure?.column && `Character ${failure.column} · `}
+            {failure?.error}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const canRun = !waiting && problem.hypothesis.trim().length > 0
+  return (
+    <>
+      <header>
+        <div className="container nav">
+          <div className="brand">
+            <span aria-hidden>⊢</span>Hybrid Theorem Prover
+          </div>
+          <div className="actions">
+            <Guide />
+            <button className="outline" onClick={() => edit(blank, 'axioms.0')}>
+              <Plus size={16} /> New<span> problem</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Examples Modal */}
-      {showExamples && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
-            <div className="p-6 border-b sticky top-0 bg-white">
-              <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-bold">Example Problems</h2>
+      <main className="container">
+        <div className="title-row">
+          <div>
+            <h1>{current?.name ?? 'Custom problem'}</h1>
+            <p>{current?.description ?? 'Enter axioms and a hypothesis in first-order logic.'}</p>
+          </div>
+          <div className="actions">
+            <button className="outline" onClick={() => library.current?.showModal()}>
+              <Library size={16} /> Examples
+            </button>
+            {current && (
+              <div className="pager">
                 <button
-                  onClick={() => setShowExamples(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="icon"
+                  aria-label="Previous example"
+                  onClick={() => choose(example! - 1)}
                 >
-                  ✕
+                  <ChevronLeft />
+                </button>
+                <button
+                  className="icon"
+                  aria-label="Next example"
+                  onClick={() => choose(example! + 1)}
+                >
+                  <ChevronRight />
                 </button>
               </div>
-            </div>
-            <div className="p-6 space-y-4">
-              {examples.map((example, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => loadExample(example)}
-                  className="p-4 border rounded-lg hover:border-primary cursor-pointer transition-all hover:shadow-md"
-                >
-                  <h3 className="font-semibold text-lg">{example.name}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{example.description}</p>
-                  <div className="mt-3 text-xs text-gray-500">
-                    <div><strong>Axioms:</strong> {example.axioms.length}</div>
-                    <div className="truncate"><strong>Hypothesis:</strong> {example.hypothesis}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            )}
           </div>
         </div>
-      )}
+        <dialog aria-labelledby="examples-title" ref={library}>
+          <div className="panel-header">
+            <h2 id="examples-title">Examples</h2>
+            <button
+              className="icon"
+              aria-label="Close examples"
+              onClick={() => library.current?.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="examples">
+            {examples.map((item, i) => (
+              <button key={item.name} onClick={() => choose(i)}>
+                <span>
+                  {item.name}
+                  <small>{item.description}</small>
+                </span>
+                {i === example ? <Check size={16} /> : <ArrowRight size={16} />}
+              </button>
+            ))}
+          </div>
+        </dialog>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Input Section */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-xl shadow-lg shadow-violet-500/10 p-6 border border-accent/10">
-              <h2 className="text-xl font-bold mb-4 flex items-center text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600">
-                <Settings className="h-5 w-5 mr-2 text-violet-600" />
-                Logic Setup
+        <div className="workspace">
+          <section
+            className="panel editor"
+            onKeyDown={(e) => {
+              if (canRun && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void run(problem, strategy, true)
+              }
+            }}
+          >
+            <div className="panel-header">
+              <h2>
+                <FilePenLine size={18} /> Problem
               </h2>
-
-              {/* Axioms */}
-              <div className="space-y-3 mb-6">
-                <label className="block text-sm font-medium text-gray-700">
-                  Axioms (Knowledge Base)
-                </label>
-                {axioms.map((axiom, idx) => (
-                  <div key={idx} className="flex space-x-2">
-                    <input
-                      type="text"
-                      value={axiom}
-                      onChange={(e) => updateAxiom(idx, e.target.value)}
-                      placeholder="e.g., forall x (Human(x) implies Mortal(x))"
-                      className="flex-1 px-4 py-2 border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-accent/50 outline-none transition-all"
-                    />
-                    {axioms.length > 1 && (
-                      <button
-                        onClick={() => removeAxiom(idx)}
-                        className="px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="h-5 w-5" />
-                      </button>
-                    )}
-                  </div>
+              <div className="operators" role="group" aria-label="Insert operator">
+                {operators.map(([symbol, keyword]) => (
+                  <button
+                    key={symbol}
+                    aria-label={`Insert ${keyword}`}
+                    title={keyword}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insert(symbol)}
+                  >
+                    {symbol}
+                  </button>
                 ))}
-                <button
-                  onClick={addAxiom}
-                  className="w-full px-4 py-2 border-2 border-dashed border-violet-200 rounded-lg text-violet-600 hover:border-accent hover:text-accent-foreground hover:bg-accent/5 transition-all"
-                >
-                  + Add Axiom
-                </button>
               </div>
-
-              {/* Hypothesis */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Hypothesis (To Prove)
-                </label>
-                <input
-                  type="text"
-                  value={hypothesis}
-                  onChange={(e) => setHypothesis(e.target.value)}
-                  placeholder="e.g., Mortal(Socrates)"
-                  className="w-full px-4 py-2 border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-accent/50 outline-none transition-all"
-                />
+            </div>
+            <div className="inputs">
+              <div className="field-group">
+                <div className="field-heading">
+                  <h3>Axioms</h3>
+                  <button
+                    className="quiet"
+                    disabled={problem.axioms.length >= 24}
+                    onClick={() =>
+                      edit(
+                        { ...problem, axioms: [...problem.axioms, ''] },
+                        `axioms.${problem.axioms.length}`,
+                      )
+                    }
+                  >
+                    <Plus size={14} /> Add axiom
+                  </button>
+                </div>
+                {problem.axioms.map((value, index) => row(value, index))}
+                {!problem.axioms.length && <p>No axioms. Only logical truths can be proved.</p>}
               </div>
-
-              {/* Strategy Selection */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Proof Strategy
-                </label>
-                <select
-                  value={strategy}
-                  onChange={(e) => setStrategy(e.target.value)}
-                  className="w-full px-4 py-2 border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-accent/50 outline-none transition-all"
-                >
-                  <option value="hybrid">Hybrid (Try Multiple)</option>
-                  <option value="unit_preference">Unit Preference</option>
-                  <option value="size_weight">Size Weight</option>
-                  <option value="breadth_first">Breadth First</option>
-                  <option value="set_of_support">Set of Support</option>
-                </select>
+              <div className="field-group">
+                <label htmlFor="hypothesis">Hypothesis</label>
+                {row(problem.hypothesis)}
               </div>
+              <div className="field-group">
+                <label htmlFor="strategy">Search strategy</label>
+                <div className="select">
+                  <select
+                    id="strategy"
+                    value={strategy}
+                    aria-describedby="strategy-help"
+                    onChange={(e) => {
+                      invalidate()
+                      setStrategy(e.target.value as Strategy)
+                    }}
+                  >
+                    {Object.entries(strategies).map(([id, [label]]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} />
+                </div>
+                <p id="strategy-help">{strategies[strategy][1]}</p>
+              </div>
+              <button
+                className="primary"
+                disabled={!canRun}
+                onClick={() => run(problem, strategy, true)}
+              >
+                {waiting ? (
+                  <LoaderCircle className="spin" size={16} />
+                ) : (
+                  <Play size={15} fill="currentColor" />
+                )}
+                {waiting ? 'Searching…' : 'Run proof'}
+                <kbd aria-hidden>⌘ ↵</kbd>
+              </button>
+            </div>
+          </section>
 
-              {/* Action Buttons */}
-              <div className="flex space-x-3">
-                <button
-                  onClick={prove}
-                  disabled={loading || !hypothesis || axioms.every(a => !a.trim())}
-                  className="flex-1 flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-lg hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-violet-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-bold animate-pulse-subtle"
-                >
-                  {loading ? (
+          <section className="panel result" aria-label="Result" ref={output}>
+            {state.mode === 'done' ? (
+              <ProofPanel proof={state.proof} />
+            ) : (
+              <>
+                <div className="panel-header">
+                  <h2>
+                    <ListTree size={18} /> Proof
+                  </h2>
+                </div>
+                <div className="placeholder" role="status">
+                  {waiting ? (
                     <>
-                      <Clock className="h-5 w-5 animate-spin" />
-                      <span>Proving...</span>
+                      <LoaderCircle className="spin" />
+                      <h3>Searching for a proof…</h3>
+                    </>
+                  ) : state.mode === 'unavailable' ? (
+                    <>
+                      <h3>Prover unavailable</h3>
+                      <p>Check that the Flask API is running locally.</p>
+                      <button className="outline" onClick={() => run(problem, strategy)}>
+                        Retry
+                      </button>
+                    </>
+                  ) : failure ? (
+                    <>
+                      <h3>Check the input</h3>
+                      <p>
+                        {failure.field
+                          ? 'Correct the highlighted formula and run the proof again.'
+                          : failure.error}
+                      </p>
                     </>
                   ) : (
                     <>
-                      <Play className="h-5 w-5" />
-                      <span>Prove</span>
+                      <h3>Ready to run</h3>
+                      <p>Run the proof to inspect each inference.</p>
                     </>
                   )}
-                </button>
-                <button
-                  onClick={clear}
-                  className="px-6 py-3 border border-violet-200 text-violet-700 rounded-lg hover:bg-violet-50 hover:border-accent transition-all font-medium"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-
-            {/* Syntax Help */}
-            <div className="bg-gradient-to-br from-violet-50 to-purple-50 border border-accent/30 rounded-xl p-4 shadow-md shadow-violet-500/5">
-              <h3 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600 mb-2">Syntax Guide</h3>
-              <div className="text-sm text-violet-800 space-y-1">
-                <div><code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">forall x</code> - Universal quantifier</div>
-                <div><code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">exists x</code> - Existential quantifier</div>
-                <div><code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">and</code>, <code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">or</code>, <code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">not</code> - Logical operators</div>
-                <div><code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">implies</code>, <code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">iff</code> - Implications</div>
-                <div><code className="bg-white/80 px-2 py-0.5 rounded border border-accent/20">P(x)</code> - Predicate with variable</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Results Section */}
-          <div className="space-y-6">
-            {result && (
-              <>
-                {/* Result Status */}
-                <div className={`rounded-xl shadow-lg shadow-violet-500/10 p-6 border-2 ${
-                  result.proved 
-                    ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-accent' 
-                    : 'bg-gradient-to-br from-red-50 to-rose-50 border-red-300'
-                }`}>
-                  <div className="flex items-start space-x-3">
-                    {result.proved ? (
-                      <CheckCircle className="h-8 w-8 text-green-600 flex-shrink-0" />
-                    ) : (
-                      <XCircle className="h-8 w-8 text-red-600 flex-shrink-0" />
-                    )}
-                    <div>
-                      <h2 className={`text-xl font-bold ${
-                        result.proved ? 'text-green-900' : 'text-red-900'
-                      }`}>
-                        {result.proved ? 'Proved!' : 'Not Proved'}
-                      </h2>
-                      <p className={`mt-1 ${
-                        result.proved ? 'text-green-700' : 'text-red-700'
-                      }`}>
-                        {result.message}
-                      </p>
-                      {result.strategy && (
-                        <p className="mt-2 text-sm text-gray-600">
-                          Strategy: <strong>{result.strategy}</strong>
-                        </p>
-                      )}
-                    </div>
-                  </div>
                 </div>
-
-                {/* Statistics */}
-                <div className="bg-white rounded-xl shadow-lg shadow-violet-500/10 p-6 border border-accent/10">
-                  <h3 className="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600 mb-4">Statistics</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-gradient-to-br from-indigo-50 to-violet-50 border border-accent/20 rounded-lg p-3">
-                      <div className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600">
-                        {result.statistics.iterations}
-                      </div>
-                      <div className="text-sm text-violet-700 font-medium">Iterations</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-violet-50 to-purple-50 border border-accent/20 rounded-lg p-3">
-                      <div className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-purple-600">
-                        {result.statistics.clauses_generated}
-                      </div>
-                      <div className="text-sm text-purple-700 font-medium">Clauses Generated</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-accent/20 rounded-lg p-3">
-                      <div className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">
-                        {result.statistics.max_clause_size}
-                      </div>
-                      <div className="text-sm text-teal-700 font-medium">Max Clause Size</div>
-                    </div>
-                    <div className="bg-gradient-to-br from-amber-50 to-yellow-50 border border-accent/20 rounded-lg p-3">
-                      <div className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-600 to-yellow-600">
-                        {result.steps.length}
-                      </div>
-                      <div className="text-sm text-amber-700 font-medium">Proof Steps</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Proof Trace */}
-                <div className="bg-white rounded-xl shadow-lg shadow-violet-500/10 p-6 border border-accent/10">
-                  <h3 className="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600 mb-4">Proof Trace</h3>
-                  <div className="bg-gradient-to-br from-indigo-950 to-violet-900 text-emerald-400 p-4 rounded-lg font-mono text-xs overflow-x-auto max-h-96 overflow-y-auto border border-accent/20">
-                    <pre>{result.trace}</pre>
-                  </div>
-                </div>
-
-                {/* Proof Steps */}
-                {result.steps.length > 0 && (
-                  <div className="bg-white rounded-xl shadow-lg shadow-violet-500/10 p-6 border border-accent/10">
-                    <h3 className="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600 mb-4">Detailed Steps</h3>
-                    <div className="space-y-2 max-h-96 overflow-y-auto">
-                      {result.steps.map((step, idx) => (
-                        <div
-                          key={idx}
-                          className={`p-3 rounded-lg border transition-all ${
-                            step.operation === 'axiom'
-                              ? 'bg-gradient-to-r from-indigo-50 to-violet-50 border-accent/40'
-                              : 'bg-violet-50/30 border-violet-200'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="text-sm font-bold text-violet-900">
-                                Step {idx}: {step.operation}
-                              </div>
-                              <div className="text-sm text-violet-700 mt-1 font-mono">
-                                {step.clause}
-                              </div>
-                              {step.operation === 'resolution' && (
-                                <div className="text-xs text-violet-600/70 mt-1">
-                                  From steps {step.parent1} and {step.parent2}
-                                  {Object.keys(step.substitutions).length > 0 && (
-                                    <span> with θ = {JSON.stringify(step.substitutions)}</span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             )}
-
-            {!result && !loading && (
-              <div className="bg-white rounded-xl shadow-lg shadow-violet-500/10 p-12 text-center border border-accent/10">
-                <div className="relative inline-block mb-6">
-                  <Image src="/shield.png" alt="Shield" width={80} height={80} className="mx-auto opacity-30" />
-                </div>
-                <h3 className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-violet-600 mb-2">
-                  Ready to Prove
-                </h3>
-                <p className="text-violet-600/60">
-                  Enter axioms and a hypothesis, then click Prove to start
-                </p>
-              </div>
-            )}
-          </div>
+          </section>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="mt-16 border-t border-accent/20 bg-white/90 backdrop-blur-sm">
-        <div className="h-1 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600"></div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <p className="text-center text-sm text-violet-600/70 font-medium">
-            <span className="font-bold">HYBRID</span> <span className="font-light">Theorem Prover</span> - Resolution-based automated reasoning with heuristic optimization
-          </p>
-        </div>
-      </footer>
-    </div>
+    </>
   )
 }

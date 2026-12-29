@@ -51,3 +51,10 @@ build/
 # Misc
 .cache/
 *.log
+
+# Local checks
+*.tsbuildinfo
+.venv/
+.ruff_cache/
+test-results/
+playwright-report/

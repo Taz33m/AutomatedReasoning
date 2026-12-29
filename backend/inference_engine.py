@@ -30,6 +30,7 @@ class ProofStep:
     substitutions: dict[str, Term] = field(default_factory=dict)
     pivots: tuple[str, ...] = ()
     renaming: dict[str, Term] = field(default_factory=dict)
+    resolved_pivots: tuple[str, ...] = ()
     axiom_index: int | None = None
     source: str | None = None
     support: bool = False
@@ -43,6 +44,7 @@ class ProofStep:
             "substitutions": {k: str(v) for k, v in self.substitutions.items()},
             "renaming": {k: str(v) for k, v in self.renaming.items()},
             "pivots": self.pivots,
+            "resolved_pivots": self.resolved_pivots,
             "axiom_index": self.axiom_index,
             "source": self.source,
         }
@@ -64,7 +66,7 @@ class ProofStep:
                 details.append(
                     label + " " + ", ".join(f"{k} ↦ {v}" for k, v in bindings.items())
                 )
-        details.append(" and ".join(self.pivots))
+        details.append(" and ".join(self.resolved_pivots or self.pivots))
         return f"{self.operation.title()} ({parents}) [{', '.join(details)}] → {self.clause}"
 
 
@@ -118,7 +120,16 @@ def resolve(first: Clause, second: Clause, i: int, j: int):
                 continue
             rest = left[:a] + left[a + 1 :] + right[:b] + right[b + 1 :]
             clause = Clause(tuple(lit.substitute(sub) for lit in rest))
-            yield ProofStep(clause, "resolution", i, j, sub, (str(x), str(y)), renaming)
+            yield ProofStep(
+                clause,
+                "resolution",
+                i,
+                j,
+                substitutions=sub,
+                pivots=(str(x), str(y)),
+                renaming=renaming,
+                resolved_pivots=(str(x.substitute(sub)), str(y.substitute(sub))),
+            )
 
 
 def factor(clause: Clause, i: int):

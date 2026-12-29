@@ -1,0 +1,78 @@
+[
+  {
+    "axioms": [
+      "forall x (Human(x) implies Mortal(x))",
+      "Human(Socrates)"
+    ],
+    "description": "Apply a universal rule to an individual.",
+    "hypothesis": "Mortal(Socrates)",
+    "name": "Socrates"
+  },
+  {
+    "axioms": [
+      "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
+      "R(A, B)",
+      "R(B, C)"
+    ],
+    "description": "Follow a relation across two links.",
+    "hypothesis": "R(A, C)",
+    "name": "Transitivity"
+  },
+  {
+    "axioms": [
+      "forall x (Dog(x) implies Animal(x))",
+      "forall x (Animal(x) implies LivingThing(x))",
+      "Dog(Rex)"
+    ],
+    "description": "Chain two classification rules.",
+    "hypothesis": "LivingThing(Rex)",
+    "name": "Animal kingdom"
+  },
+  {
+    "axioms": [
+      "forall x forall y (Parent(x, y) implies Ancestor(x, y))",
+      "forall x forall y forall z ((Ancestor(x, y) and Ancestor(y, z)) implies Ancestor(x, z))",
+      "Parent(Alice, Bob)",
+      "Parent(Bob, Charlie)"
+    ],
+    "description": "Infer ancestry from parenthood.",
+    "hypothesis": "Ancestor(Alice, Charlie)",
+    "name": "Family tree"
+  },
+  {
+    "axioms": [
+      "forall x (Even(x) implies Integer(x))",
+      "forall x (Integer(x) implies Real(x))",
+      "Even(Four)"
+    ],
+    "description": "Trace inclusion from even integers to reals.",
+    "hypothesis": "Real(Four)",
+    "name": "Number classes"
+  },
+  {
+    "axioms": [
+      "forall x Knows(x, mentor(x))"
+    ],
+    "description": "Use a function to witness an existential claim.",
+    "hypothesis": "forall x exists y Knows(x, y)",
+    "name": "Existential witness"
+  },
+  {
+    "axioms": [
+      "forall x (Dog(x) implies Mammal(x))",
+      "Mammal(Rex)"
+    ],
+    "description": "See what happens when the search cannot close.",
+    "hypothesis": "Dog(Rex)",
+    "name": "Missing premise"
+  },
+  {
+    "axioms": [
+      "Open(Door)",
+      "not Open(Door)"
+    ],
+    "description": "Inspect a proof that never uses the hypothesis.",
+    "hypothesis": "Raining",
+    "name": "Conflicting axioms"
+  }
+]

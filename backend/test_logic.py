@@ -98,6 +98,13 @@ class SearchTests(unittest.TestCase):
             a = next(lit for lit in first.literals if str(lit) == step.pivots[0])
             b = next(lit for lit in right.literals if str(lit) == step.pivots[1])
             if step.operation == "resolution":
+                self.assertEqual(
+                    step.resolved_pivots,
+                    (
+                        str(a.substitute(step.substitutions)),
+                        str(b.substitute(step.substitutions)),
+                    ),
+                )
                 remaining.remove(a)
                 remaining.remove(b)
                 b = b.negate()
