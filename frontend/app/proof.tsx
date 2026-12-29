@@ -1,17 +1,21 @@
 import Counterexample from './counterexample'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
+  ArrowDownRight,
   ArrowUpRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   CircleHelp,
   Copy,
+  Download,
   ListTree,
   SquareTerminal,
   TriangleAlert,
 } from 'lucide-react'
-import { type Proof, type Step, strategies } from './logic'
+import { type Proof, type Step, methodName, saveJSON } from './logic'
 
 function bindings(map: Record<string, string>) {
   return Object.entries(map)
@@ -31,6 +35,8 @@ function stepLabel(step: Step) {
       return `Resolve ${step.parent1! + 1}, ${step.parent2! + 1}`
     case 'factoring':
       return `Factor ${step.parent1! + 1}`
+    case 'instance':
+      return `Instantiate ${step.parent1! + 1}`
   }
 }
 
@@ -69,6 +75,9 @@ function Details({ step, steps, jump }: { step: Step; steps: Step[]; jump: (n: n
               </button>
             ))}
           </div>
+          {step.operation === 'instance' && (
+            <p>The parent holds for every choice of its variables. Apply it to these terms.</p>
+          )}
           {renaming && (
             <p>
               Rename in the second parent <code>{renaming}</code>
@@ -79,9 +88,11 @@ function Details({ step, steps, jump }: { step: Step; steps: Step[]; jump: (n: n
               Substitute <code>{substitution}</code>
             </p>
           )}
-          <p>
-            {isFactor ? 'Merge' : 'Cancel'} <code>{first}</code> and <code>{second}</code>.
-          </p>
+          {step.operation !== 'instance' && (
+            <p>
+              {isFactor ? 'Merge' : 'Cancel'} <code>{first}</code> and <code>{second}</code>.
+            </p>
+          )}
           {step.clause === '□' && <p>No literal remains. The empty clause is a contradiction.</p>}
         </>
       )}
@@ -89,47 +100,114 @@ function Details({ step, steps, jump }: { step: Step; steps: Step[]; jump: (n: n
   )
 }
 
+const pageSize = 24
+
 function Derivation({ proof }: { proof: Proof }) {
   const { steps } = proof
+  const [start, setStart] = useState(0)
+  const pages = Math.ceil(steps.length / pageSize)
   const [open, setOpen] = useState(() =>
     proof.status === 'proved'
-      ? steps.findIndex((s) => s.operation === 'resolution' || s.operation === 'factoring')
+      ? steps.findIndex((s) => ['instance', 'resolution', 'factoring'].includes(s.operation))
       : -1,
   )
   function jump(n: number) {
+    setStart(Math.floor(n / pageSize) * pageSize)
     setOpen(n)
     requestAnimationFrame(() => document.getElementById(`step-${n}`)?.focus())
   }
 
   return (
-    <ol
-      className="derivation"
-      aria-label={proof.status === 'proved' ? 'Proof steps' : 'Search steps'}
-    >
-      {steps.map((step, i) => (
-        <li key={i} className={step.clause === '□' ? 'empty-clause' : undefined}>
-          <button
-            className="step"
-            aria-expanded={open === i}
-            id={`step-${i}`}
-            onClick={() => setOpen(i === open ? -1 : i)}
-          >
-            <span className="number">{i + 1}</span>
-            <code>
-              {step.clause}
-              {step.clause === '□' && <span>Empty clause</span>}
-            </code>
-            <span className="step-label">{stepLabel(step)}</span>
-            <ChevronDown size={15} />
-          </button>
-          {open === i && <Details steps={steps} step={step} jump={jump} />}
-        </li>
-      ))}
-    </ol>
+    <>
+      {pages > 1 && (
+        <div className="proof-pages">
+          <div className="actions">
+            <h3>
+              {proof.status === 'proved' ? 'Proof' : 'Search'} · {steps.length} steps
+            </h3>
+            <button className="quiet" onClick={() => jump(steps.length - 1)}>
+              Final step <ArrowDownRight size={14} />
+            </button>
+          </div>
+          <div className="actions">
+            <button
+              className="icon"
+              aria-label="Previous steps"
+              disabled={!start}
+              onClick={() => setStart(start - pageSize)}
+            >
+              <ChevronLeft />
+            </button>
+            <div className="select">
+              <select
+                aria-label="Step range"
+                value={start}
+                onChange={(event) => setStart(Number(event.target.value))}
+              >
+                {Array.from({ length: pages }, (_, page) => {
+                  const first = page * pageSize
+                  return (
+                    <option key={first} value={first}>
+                      {first + 1}–{Math.min(first + pageSize, steps.length)}
+                    </option>
+                  )
+                })}
+              </select>
+              <ChevronDown size={14} />
+            </div>
+            <button
+              className="icon"
+              aria-label="Next steps"
+              disabled={start + pageSize >= steps.length}
+              onClick={() => setStart(start + pageSize)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        </div>
+      )}
+      <ol
+        key={start}
+        start={start + 1}
+        className={pages > 1 ? 'derivation paged' : 'derivation'}
+        aria-label={proof.status === 'proved' ? 'Proof steps' : 'Search steps'}
+      >
+        {steps.slice(start, start + pageSize).map((step, offset) => {
+          const i = start + offset
+          return (
+            <li key={i} className={step.clause === '□' ? 'empty-clause' : undefined}>
+              <button
+                className="step"
+                aria-expanded={open === i}
+                id={`step-${i}`}
+                onClick={() => setOpen(i === open ? -1 : i)}
+              >
+                <span className="number">{i + 1}</span>
+                <code>
+                  {step.clause}
+                  {step.clause === '□' && <span>Empty clause</span>}
+                </code>
+                <span className="step-label">{stepLabel(step)}</span>
+                <ChevronDown size={15} />
+              </button>
+              {open === i && <Details steps={steps} step={step} jump={jump} />}
+            </li>
+          )
+        })}
+      </ol>
+    </>
   )
 }
 
-export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: string }) {
+export default function ProofPanel({
+  proof,
+  hint,
+  children,
+}: {
+  proof: Proof
+  hint?: string
+  children?: ReactNode
+}) {
   const [text, setText] = useState(false)
   const [copy, setCopy] = useState<'Copy' | 'Copied' | 'Select text to copy'>('Copy')
   if (proof.counterexample) {
@@ -137,6 +215,7 @@ export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: strin
   }
   const conflict = proof.reason === 'inconsistent_axioms'
   const proved = proof.status === 'proved'
+  const certificate = proved && proof.strategy === 'ground_resolution' && proof.ground_proof
   const Status = conflict ? TriangleAlert : proved ? CircleCheck : CircleHelp
   const stats = proof.statistics
   async function copyTrace() {
@@ -156,7 +235,15 @@ export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: strin
           <ListTree size={18} />
           {proved ? 'Proof' : 'Search'}
         </h2>
-        <div className="actions">
+        <div className={certificate ? 'actions proof-actions' : 'actions'}>
+          {certificate && (
+            <button
+              className="quiet"
+              onClick={() => saveJSON({ ...certificate, steps: proof.steps }, 'ground-proof.json')}
+            >
+              <Download size={15} /> Save proof
+            </button>
+          )}
           <button className="quiet" onClick={() => setText(!text)} aria-pressed={text}>
             {text ? <ListTree size={15} /> : <SquareTerminal size={15} />}
             {text ? 'Steps' : 'Trace'}
@@ -174,6 +261,7 @@ export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: strin
         </h3>
         <p>{proof.message}</p>
       </div>
+      {proved && !conflict && children}
       {text ? (
         <pre className="trace" tabIndex={0}>
           {proof.trace}
@@ -182,7 +270,7 @@ export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: strin
         <Derivation proof={proof} />
       )}
       <footer>
-        <span>{strategies[proof.strategy][0]}</span>
+        <span>{methodName(proof.strategy)}</span>
         <span>
           {stats.iterations} {stats.iterations === 1 ? 'iteration' : 'iterations'}
         </span>
@@ -193,7 +281,7 @@ export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: strin
         {proof.attempts && proof.attempts.length > 1 && (
           <p>
             Strategies tried in order ·{' '}
-            {proof.attempts.map((a) => strategies[a.strategy][0]).join(' → ')}
+            {proof.attempts.map((a) => methodName(a.strategy)).join(' → ')}
           </p>
         )}
       </footer>

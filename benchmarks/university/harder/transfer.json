@@ -1,0 +1,189 @@
+[
+  {
+    "id": "transfer-01",
+    "axioms": [
+      "(Lime iff not Plum) or Backup",
+      "(Plum iff not Rose) or Backup",
+      "(Rose iff not Teal) or Backup",
+      "(Teal iff not Jade) or Backup",
+      "Jade or Lime or Backup",
+      "not Jade or not Lime or Backup"
+    ],
+    "hypothesis": "Backup",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-02",
+    "axioms": [
+      "forall t Has(S,t) iff (Blue(t) and Round(t))",
+      "forall t Has(T,t) iff (Small(t) and Round(t))",
+      "forall u Round(u) implies (Small(u) iff Blue(u))",
+      "Stored(S,Vault)",
+      "exists w Small(w) and Round(w)",
+      "Bin(S) and Bin(T)"
+    ],
+    "hypothesis": "Stored(T,Vault)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-03",
+    "axioms": [
+      "Writer(Ada) and Writer(Bo) and Ada != Bo",
+      "forall u Writer(u) implies (exists p Wrote(u,p) and Paper(p))",
+      "forall p Paper(p) implies (exists v Read(v,p) and Reviewer(v))",
+      "forall a forall t Wrote(a,t) implies not Read(a,t)",
+      "forall x forall y forall z (Read(z,y) and Wrote(x,y)) implies Reviewed(z,x)",
+      "forall u Writer(u) implies (u = Ada or u = Bo)",
+      "forall p Paper(p) implies (p = Essay or p = Poem)"
+    ],
+    "hypothesis": "forall w Writer(w) implies (exists r Reviewer(r) and r != w and Reviewed(r,w))",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-04",
+    "axioms": [
+      "Member(A) or Member(B) or Member(C)",
+      "forall u Member(u) implies (u = A or u = B or u = C)",
+      "forall x forall y Leq(x,y) or Leq(y,x)",
+      "forall i forall j forall k (Leq(i,j) and Leq(j,k)) implies Leq(i,k)"
+    ],
+    "hypothesis": "exists t Member(t) and (forall u Member(u) implies Leq(t,u))",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-05",
+    "axioms": [
+      "Parcel(M) and Parcel(N) and Parcel(P) and Parcel(Q)",
+      "forall x Parcel(x) implies (To(x,Red) or To(x,Blue) or To(x,Gold))",
+      "M != N and M != P and M != Q and N != P and N != Q"
+    ],
+    "hypothesis": "exists r exists s exists t Parcel(r) and Parcel(s) and r != s and To(r,t) and To(s,t)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-06",
+    "axioms": [
+      "(Lime iff not Plum) or Backup",
+      "(Plum iff not Rose) or Backup",
+      "(Rose iff not Teal) or Backup",
+      "(Teal iff not Jade) or Backup",
+      "Jade or Lime or Backup"
+    ],
+    "hypothesis": "Backup",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-07",
+    "axioms": [
+      "P != Q and P != R and P != S and P != U and P != V and Q != R and Q != S and Q != U and Q != V and R != S and R != U and R != V and S != U and S != V and U != V",
+      "forall x forall y Ink(x,y) implies Ink(y,x)",
+      "forall x forall y Dye(x,y) implies Dye(y,x)",
+      "forall x forall y forall z (Dye(x,y) and Dye(z,y) and Dye(x,z)) implies (x = y or y = z or z = x)",
+      "forall i forall j i = j or Ink(i,j) or Dye(i,j)"
+    ],
+    "hypothesis": "exists i exists j exists k Ink(i,j) and Ink(k,i) and Ink(j,k) and i != j and j != k and k != i",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-08",
+    "axioms": [
+      "Writer(Ada) and Writer(Bo) and Ada != Bo",
+      "forall u Writer(u) implies (exists p Wrote(u,p) and Paper(p))",
+      "forall p Paper(p) implies (exists v Read(v,p) and Reviewer(v))",
+      "forall a forall t Wrote(a,t) implies not Read(a,t)",
+      "forall x forall y forall z (Read(z,y) and Wrote(x,y)) implies Reviewed(z,x)",
+      "forall u Writer(u) implies (u = Ada or u = Bo)",
+      "forall p Paper(p) implies (p = Essay or p = Poem)"
+    ],
+    "hypothesis": "exists r Reviewer(r) and (forall w Writer(w) implies (r != w and Reviewed(r,w)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-09",
+    "axioms": [
+      "Member(A) or Member(B) or Member(C)",
+      "forall u Member(u) implies (u = A or u = B or u = C)",
+      "forall x forall y Leq(x,y) or Leq(y,x)"
+    ],
+    "hypothesis": "exists t Member(t) and (forall u Member(u) implies Leq(t,u))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-10",
+    "axioms": [
+      "exists a exists b exists c exists d exists e a != b and a != c and a != d and a != e and b != c and b != d and b != e and c != d and c != e and d != e",
+      "forall x forall y Link(x,y) implies Link(y,x)"
+    ],
+    "hypothesis": "exists p exists q exists r p != q and r != q and r != p and ((Link(q,p) and Link(p,r) and Link(r,q)) or (not Link(q,p) and not Link(p,r) and not Link(r,q)))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-11",
+    "axioms": [
+      "seat(A) = North or seat(A) = South",
+      "seat(B) = South or seat(B) = North",
+      "seat(C) = North or seat(C) = East",
+      "seat(D) = East or seat(D) = West",
+      "seat(A) != seat(B) and seat(A) != seat(C) and seat(A) != seat(D) and seat(B) != seat(C) and seat(B) != seat(D) and seat(C) != seat(D)"
+    ],
+    "hypothesis": "seat(D) = West",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-12",
+    "axioms": [
+      "forall t Has(S,t) iff (Blue(t) and Round(t))",
+      "forall t Has(T,t) iff (Small(t) and Round(t))",
+      "forall u Round(u) implies (Small(u) iff Blue(u))",
+      "Stored(S,Vault)",
+      "exists w Small(w) and Round(w)",
+      "Bin(S) and Bin(T)",
+      "forall a forall b (Bin(a) and Bin(b) and (forall z Has(a,z) iff Has(b,z))) implies a = b"
+    ],
+    "hypothesis": "Stored(T,Vault)",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-13",
+    "axioms": [
+      "exists a exists b exists c exists d exists e exists f a != b and a != c and a != d and a != e and a != f and b != c and b != d and b != e and b != f and c != d and c != e and c != f and d != e and d != f and e != f",
+      "forall x forall y Link(x,y) implies Link(y,x)"
+    ],
+    "hypothesis": "exists p exists q exists r p != q and r != q and r != p and ((Link(q,p) and Link(p,r) and Link(r,q)) or (not Link(q,p) and not Link(p,r) and not Link(r,q)))",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-14",
+    "axioms": [
+      "Parcel(M) and Parcel(N) and Parcel(P) and Parcel(Q)",
+      "forall x Parcel(x) implies (To(x,Red) or To(x,Blue) or To(x,Gold))",
+      "M != N and M != P and M != Q and N != P and N != Q and P != Q"
+    ],
+    "hypothesis": "exists r exists s exists t Parcel(r) and Parcel(s) and r != s and To(r,t) and To(s,t)",
+    "expected": "proved"
+  },
+  {
+    "id": "transfer-15",
+    "axioms": [
+      "seat(A) = North or seat(A) = South",
+      "seat(B) = South or seat(B) = North",
+      "seat(C) = North or seat(C) = East",
+      "seat(D) = East or seat(D) = West",
+      "seat(A) != seat(B) and seat(A) != seat(C) and seat(A) != seat(D) and seat(B) != seat(C) and seat(B) != seat(D)"
+    ],
+    "hypothesis": "seat(D) = West",
+    "expected": "counterexample"
+  },
+  {
+    "id": "transfer-16",
+    "axioms": [
+      "P != Q and P != R and P != S and P != U and P != V and Q != R and Q != S and Q != U and Q != V and R != S and R != U and R != V and S != U and S != V and U != V",
+      "forall x forall y Ink(x,y) implies Ink(y,x)",
+      "forall x forall y Dye(x,y) implies Dye(y,x)",
+      "forall x forall y forall z (Dye(x,y) and Dye(z,y) and Dye(x,z)) implies (x = y or y = z or z = x)",
+      "forall i forall j i = j or Ink(i,j) or Dye(i,j) or (i = U and j = V) or (i = V and j = U)"
+    ],
+    "hypothesis": "exists i exists j exists k Ink(i,j) and Ink(k,i) and Ink(j,k) and i != j and j != k and k != i",
+    "expected": "counterexample"
+  }
+]

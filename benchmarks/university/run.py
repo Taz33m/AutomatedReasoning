@@ -29,10 +29,15 @@ def main():
         action="store_true",
         help="Run the separate search-limit probes only",
     )
+    suites.add_argument(
+        "--transfer", action="store_true", help="Run the 16 matched transfer cases"
+    )
     args = p.parse_args()
     groups = {"probes/bounds": 3} if args.probes else SETS
     if args.harder:
         groups = {"harder/scaling": 24, "harder/pelletier": 30, "harder/held": 16}
+    if args.transfer:
+        groups = {"harder/transfer": 16}
     sys.path.insert(0, str(args.checkout.resolve() / "backend"))
     from api import app
     from verify_model import verify_model
@@ -69,12 +74,20 @@ def main():
             matches = response.status_code == 200 and status == case["expected"]
             if "minimum" in case:
                 matches = matches and size == case["minimum"]
+            if status == "proved" and result.get("strategy") == "ground_resolution":
+                from verify_ground import verify_ground
+
+                if not verify_ground(**data, steps=result["steps"]):
+                    status = "bad_proof"
+                    matches = False
             rows.append(
                 {
                     "group": group,
                     "id": key,
                     "expected": case["expected"],
                     "actual": status,
+                    "strategy": result.get("strategy"),
+                    "proof_steps": len(result["steps"]) if status == "proved" else None,
                     "reason": result.get("reason", result.get("error", "")),
                     "clauses": result.get("statistics", {}).get("clauses_generated"),
                     "model_search": result.get("model_search"),

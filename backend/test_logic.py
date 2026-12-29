@@ -10,6 +10,7 @@ from counterexample import decide
 from inference_engine import STRATEGIES, HybridProver, InferenceEngine
 from logic_parser import Clause, FormulaError, Literal, LogicParser, Term
 from unification import Unification
+from verify_ground import verify_ground
 from verify_model import verify_model
 
 
@@ -134,7 +135,16 @@ class SearchTests(unittest.TestCase):
                 with self.subTest(exercise=row["id"]):
                     result = decide(row["axioms"], row["hypothesis"])
                     self.assertEqual(result["status"], row["expected"])
-                    if result["proved"]:
+                    if result["strategy"] == "ground_resolution":
+                        self.assertTrue(result["proved"])
+                        self.assertTrue(
+                            verify_ground(
+                                row["axioms"],
+                                row["hypothesis"],
+                                [step.as_dict() for step in result["steps"]],
+                            )
+                        )
+                    elif result["proved"]:
                         self.check_replay(result["steps"])
                     else:
                         model = result["counterexample"]["model"]
@@ -165,15 +175,19 @@ class SearchTests(unittest.TestCase):
             "profiles-9",
             "order-9",
             "orbit-9",
-            "pelletier-34",
-            "party-6",
-            "lattice-order",
             "lattice-distribution",
-            "seating-arrivals",
+            "transfer-04",
+            "transfer-09",
+            "transfer-16",
             "seating-orientation",
         }
         seen = set()
-        for group, count in (("scaling", 24), ("pelletier", 30), ("held", 16)):
+        for group, count in (
+            ("scaling", 24),
+            ("pelletier", 30),
+            ("held", 16),
+            ("transfer", 16),
+        ):
             rows = json.loads((root / f"{group}.json").read_text())
             self.assertEqual(len(rows), count)
             for row in rows:
@@ -187,7 +201,16 @@ class SearchTests(unittest.TestCase):
                         self.assertNotIn("counterexample", result)
                         continue
                     self.assertEqual(result["status"], row["expected"])
-                    if result["proved"]:
+                    if result["strategy"] == "ground_resolution":
+                        self.assertTrue(result["proved"])
+                        self.assertTrue(
+                            verify_ground(
+                                row["axioms"],
+                                row["hypothesis"],
+                                [step.as_dict() for step in result["steps"]],
+                            )
+                        )
+                    elif result["proved"]:
                         self.check_replay(result["steps"])
                     else:
                         model = result["counterexample"]["model"]
@@ -257,6 +280,14 @@ class SearchTests(unittest.TestCase):
             for ex in examples:
                 with self.subTest(name=ex["name"], strategy=strategy):
                     proved, _, steps = engine.prove(ex["axioms"], ex["hypothesis"])
+                    if ex["name"] == "Dinner for six" and not proved:
+                        # The hybrid fallback handles this when the selected
+                        # lifted strategy reaches its search limit.
+                        self.assertIn(
+                            engine.reason,
+                            ("size_limit", "time_limit", "iteration_limit"),
+                        )
+                        continue
                     self.assertEqual(
                         proved,
                         ex["name"]

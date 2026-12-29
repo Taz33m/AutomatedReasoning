@@ -10,10 +10,14 @@ export const strategies = {
   ],
 }
 export type Strategy = keyof typeof strategies
+type SearchMethod = Strategy | 'ground_resolution'
+export function methodName(method: SearchMethod) {
+  return method === 'ground_resolution' ? 'Ground resolution' : strategies[method][0]
+}
 export type Problem = { axioms: string[]; hypothesis: string }
 export type Step = {
   clause: string
-  operation: 'axiom' | 'identity' | 'negated_goal' | 'resolution' | 'factoring'
+  operation: 'axiom' | 'identity' | 'negated_goal' | 'resolution' | 'factoring' | 'instance'
   parent1: number | null
   parent2: number | null
   substitutions: Record<string, string>
@@ -35,15 +39,25 @@ export type Certificate = Problem & {
 export type Proof = {
   status: 'proved' | 'unknown' | 'counterexample'
   counterexample?: Certificate
+  ground_proof?: Problem
   reason: string
   message: string
-  strategy: Strategy
+  strategy: SearchMethod
   trace: string
   statistics: { iterations: number; clauses_generated: number; max_clause_size: number }
-  attempts?: { strategy: Strategy; reason: string }[]
+  attempts?: { strategy: SearchMethod; reason: string }[]
   steps: Step[]
 }
 export type ProblemError = { error: string; column?: number; field?: string }
+
+export function saveJSON(data: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
 
 export const operators = [
   ['∀', 'forall', 'For every'],

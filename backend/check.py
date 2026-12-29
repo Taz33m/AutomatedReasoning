@@ -14,7 +14,13 @@ def main():
         "--axiom", action="append", default=[], help="Repeat for each premise."
     )
     parser.add_argument("--goal", required=True, help="Formula to test.")
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
+        "--ground-proof",
+        action="store_true",
+        help="Write a replayable ground proof as JSON. Exit 1 for other results.",
+    )
+    output.add_argument(
         "--certificate",
         action="store_true",
         help="Write only a verified counterexample as JSON. Exit 1 if none was found.",
@@ -25,7 +31,19 @@ def main():
     except FormulaError as error:
         parser.error(f"{error.field or 'problem'}: {error}")
 
-    if args.certificate:
+    if args.ground_proof:
+        if "ground_proof" not in result:
+            print("No ground certificate for this result.", file=sys.stderr)
+            return 1
+        print(
+            json.dumps(
+                {
+                    **result["ground_proof"],
+                    "steps": [s.as_dict() for s in result["steps"]],
+                }
+            )
+        )
+    elif args.certificate:
         if "counterexample" not in result:
             print(result["message"], file=sys.stderr)
             return 1

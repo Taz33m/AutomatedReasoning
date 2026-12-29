@@ -325,3 +325,123 @@ test('adding a friendship completes a triangle at dinner', async ({ page }) => {
   await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'True', 'True'])
   await expect(button(page, 'Save JSON')).toHaveCount(0)
 })
+
+test('try all 32 ways to add a guest to the five-person counterexample', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  await button(page, 'Examples').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Dinner for five/ })
+    .click()
+  const goal = await field(page, 'Hypothesis').inputValue()
+  const grid = page.getByRole('table', { name: 'Edge' })
+  await expect(grid.getByRole('button')).toHaveCount(25)
+  const edges = await grid
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-pressed') === 'true'))
+  await button(page, 'Try Dinner for six').click()
+  await expect(proved(page)).toBeVisible()
+  await expect(field(page, 'Hypothesis')).toHaveValue(goal)
+  const diagram = page.getByRole('region', { name: 'Dinner illustration' })
+  const links = diagram.getByRole('button')
+  await expect(links).toHaveCount(5)
+  const states = new Set<string>()
+  // Gray code changes just one friendship between successive arrangements.
+  for (let i = 0; i < 32; i++) {
+    if (i) await links.nth(Math.log2(i & -i)).click()
+    const bits = await links.evaluateAll((buttons) =>
+      buttons.map((b) => b.getAttribute('aria-pressed') === 'true'),
+    )
+    states.add(bits.join())
+    const trio = await diagram.locator('output').innerText()
+    expect(trio).toMatch(/^Mutual (friends|strangers) · [0-4], [0-4] and 5$/)
+    const [a, b] = trio.match(/\d/g)!.map(Number)
+    expect(a).not.toBe(b)
+    const friendly = trio.includes('friends')
+    expect(edges[5 * a + b]).toBe(friendly)
+    for (const n of [a, b]) {
+      await expect(button(page, `Friendship between ${n} and 5`)).toHaveAttribute(
+        'aria-pressed',
+        String(friendly),
+      )
+    }
+  }
+  expect(states.size).toBe(32)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await button(page, 'Try Dinner for five').click()
+  await expect(grid.getByRole('button')).toHaveCount(25)
+  await expect(diagram).toHaveCount(0)
+})
+
+test('inspect a ground proof, jump across pages and verify the downloaded file', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Examples').click()
+  const result = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/prove') &&
+      response.request().postDataJSON().axioms.length === 3,
+  )
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Dinner for six/ })
+    .click()
+  const response = await result
+  const { axioms, hypothesis } = response.request().postDataJSON()
+  const { steps, trace } = await response.json()
+  await expect(proved(page)).toBeVisible()
+  await expect(page.locator('footer')).toContainText('Ground resolution')
+  await expect(page.locator('#strategy option[value="ground_resolution"]')).toHaveCount(0)
+  await expect(page.getByRole('listitem')).toHaveCount(24)
+  await button(page, 'Next steps').click()
+  await expect(page.locator('.number').first()).toHaveText('25')
+  await button(page, 'Previous steps').click()
+  await expect(page.locator('.number').first()).toHaveText('1')
+  const range = page.getByRole('combobox', { name: 'Step range' })
+  await range.selectOption({ index: 1 })
+  await page
+    .getByRole('button', { name: /Instantiate/ })
+    .first()
+    .click()
+  await expect(page.locator('.step-details')).toContainText('↦')
+  await expect(page.locator('.step-details')).not.toContainText('Cancel')
+  await page.locator('.parents button').click()
+  await expect(page.locator('.step[aria-expanded=true]')).toBeFocused()
+  await expect(range).toHaveValue('0')
+  await button(page, 'Final step').click()
+  await expect(page.getByRole('button', { name: /Empty clause/ })).toBeFocused()
+  await expect(page.locator('.step-details')).toContainText('No literal remains')
+  await expect(page.locator('.number').last()).toHaveText(String(steps.length))
+  await button(page, 'Trace').click()
+  expect(await page.locator('pre').textContent()).toEqual(trace)
+  const download = page.waitForEvent('download')
+  await button(page, 'Save proof').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('ground-proof.json')
+  const { readFile } = await import('node:fs/promises')
+  const { execFileSync } = await import('node:child_process')
+  const input = await readFile(await file.path(), 'utf8')
+  expect(JSON.parse(input)).toEqual({ axioms, hypothesis, steps })
+  execFileSync('python', ['../backend/verify_ground.py'], { input })
+
+  await page.locator('#strategy').selectOption('unit_preference')
+  await button(page, 'Run proof').click()
+  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Dinner illustration' })).toHaveCount(0)
+  await expect(button(page, 'Save proof')).toHaveCount(0)
+  await page.locator('#strategy').selectOption('hybrid')
+
+  // The same search must work outside the curated example, without its illustration.
+  for (const name of ['Axiom 1', 'Axiom 2', 'Hypothesis']) {
+    const control = field(page, name)
+    await control.fill((await control.inputValue()).replaceAll('Edge', 'Knows'))
+  }
+  await expect(button(page, 'Save proof')).toHaveCount(0)
+  await button(page, 'Run proof').click()
+  await expect(proved(page)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Dinner illustration' })).toHaveCount(0)
+  await expect(page.locator('footer')).toContainText('Ground resolution')
+  await expect(button(page, 'Save proof')).toBeVisible()
+})

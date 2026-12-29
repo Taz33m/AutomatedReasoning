@@ -83,7 +83,8 @@ class ProofStep:
                 details.append(
                     label + " " + ", ".join(f"{k} ↦ {v}" for k, v in bindings.items())
                 )
-        details.append(" and ".join(self.resolved_pivots or self.pivots))
+        if self.pivots:
+            details.append(" and ".join(self.resolved_pivots or self.pivots))
         return f"{self.operation.title()} ({parents}) [{', '.join(details)}] → {self.clause}"
 
 
@@ -107,6 +108,10 @@ def parse_problem(axioms: list[str], hypothesis: str):
             raise
 
     return formulas, arities, constants
+
+
+def substitution_label(name, position):
+    return f"Substitution in {name}, argument {position + 1}"
 
 
 def identity_rules(arities):
@@ -134,7 +139,7 @@ def identity_rules(arities):
                     eq(Term("func", name, first), Term("func", name, second)),
                 )
             yield rule(
-                f"Substitution in {name}, argument {i + 1}",
+                substitution_label(name, i),
                 eq(x, y).negate(),
                 *consequence,
             )
@@ -550,4 +555,12 @@ class HybridProver:
                 or not engine.generated
             ):
                 break
+        # Exhausting a small set of ground instances can never disprove
+        # entailment. Keep the original diagnostic if no proof is found.
+        if engine.status != "proved" and engine.generated:
+            from ground_resolution import try_ground
+
+            result = try_ground(axioms, hypothesis, timeout_per_strategy, attempts)
+            if result is not None:
+                return result
         return {**engine.result(), "attempts": attempts}

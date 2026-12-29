@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleCheck, Download, Grid2X2, RotateCcw, SquarePen } from 'lucide-react'
-import { type Certificate, type Proof, type Table } from './logic'
+import { type Certificate, type Proof, type Table, saveJSON } from './logic'
 
 type Evaluation = { axioms: boolean[]; hypothesis: boolean }
 
@@ -141,15 +141,6 @@ export default function Counterexample({
     setError(false)
   }
 
-  function save() {
-    const blob = new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = 'counterexample.json'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-  }
-
   return (
     <>
       <div className="panel-header">
@@ -163,7 +154,11 @@ export default function Counterexample({
             </button>
           )}
           {valid && (
-            <button className="quiet" onClick={save} disabled={pending}>
+            <button
+              className="quiet"
+              onClick={() => saveJSON(current, 'counterexample.json')}
+              disabled={pending}
+            >
               <Download size={15} /> Save JSON
             </button>
           )}

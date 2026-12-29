@@ -26,6 +26,7 @@ import {
   strategies,
 } from './logic'
 import ProofPanel from './proof'
+import Dinner from './dinner'
 import examples from '../../examples.json'
 
 type Field = 'hypothesis' | `axioms.${number}`
@@ -109,6 +110,7 @@ export default function Home() {
   const library = useRef<HTMLDialogElement>(null)
   const output = useRef<HTMLElement>(null)
   const current = example === null ? null : examples[example]
+  const comparison = examples.findIndex((item) => item.name === current?.compare)
   const waiting = state.mode === 'initial' || state.mode === 'searching'
   const failure = state.mode === 'invalid' ? state.failure : null
 
@@ -289,7 +291,14 @@ export default function Home() {
         <div className="title-row">
           <div>
             <h1>{current?.name ?? 'Custom problem'}</h1>
-            <p>{current?.description ?? 'Enter axioms and a hypothesis in first-order logic.'}</p>
+            <p>
+              {current?.description ?? 'Enter axioms and a hypothesis in first-order logic.'}
+              {comparison >= 0 && (
+                <button className="compare" onClick={() => choose(comparison)}>
+                  Try {examples[comparison].name} <ArrowRight size={14} />
+                </button>
+              )}
+            </p>
           </div>
           <div className="actions">
             <button className="outline" onClick={() => library.current?.showModal()}>
@@ -443,7 +452,9 @@ export default function Home() {
 
           <section className="panel result" aria-label="Result" ref={output}>
             {state.mode === 'done' ? (
-              <ProofPanel proof={state.proof} hint={current?.hint} />
+              <ProofPanel proof={state.proof} hint={current?.hint}>
+                {current?.illustration === 'dinner' && <Dinner />}
+              </ProofPanel>
             ) : (
               <>
                 <div className="panel-header">
