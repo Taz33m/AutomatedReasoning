@@ -1,0 +1,30 @@
+[
+  {
+    "id": "exact-iff",
+    "axioms": [
+      "exists x (F(x) and (forall y (F(y) implies x = y)))",
+      "exists x (G(x) and (forall y (G(y) implies x = y)))",
+      "forall x (not F(x) or not G(x))"
+    ],
+    "hypothesis": "exists x exists y (x != y and (forall z ((F(z) or G(z)) iff (x = z or y = z))))",
+    "expected": "proved"
+  },
+  {
+    "id": "exact-members",
+    "axioms": [
+      "exists x (F(x) and (forall y (F(y) implies x = y)))",
+      "exists x (G(x) and (forall y (G(y) implies x = y)))",
+      "forall x (not F(x) or not G(x))"
+    ],
+    "hypothesis": "exists x exists y (x != y and (F(x) or G(x)) and (F(y) or G(y)) and (forall z ((F(z) or G(z)) implies (x = z or y = z))))",
+    "expected": "proved"
+  },
+  {
+    "id": "four-objects",
+    "axioms": [
+      "A != B and A != C and A != D and B != C and B != D and C != D"
+    ],
+    "hypothesis": "false",
+    "expected": "counterexample"
+  }
+]

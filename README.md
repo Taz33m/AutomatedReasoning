@@ -56,13 +56,13 @@ python3 backend/check.py \
 
 | Person | Hosts | Speaks |
 | :--- | :---: | :---: |
-| Both roles | Yes | Yes |
-| Host only | Yes | No |
-| Speaker only | No | Yes |
+| 0 | Yes | Yes |
+| 1 | No | Yes |
+| 2 | Yes | No |
 
-The two people missing from the lists can be different. With only two people, the person without one role would have to lack both. The old two-object search returned **Unknown**. The workbench now finds the three-person counterexample. Try removing the host-only person’s one role and watch the conclusion change.
+The two people missing from the lists can be different. With only two people, the person without one role would have to lack both. The old two-object search returned **Unknown**. The workbench now finds the three-person counterexample. Switch `Host(2)` to false. All three premises stay true and the conclusion turns true in this model.
 
-The [university benchmark](benchmarks/university) covers 96 formal checks drawn from *forall x* Calgary and Yale CS 470. The previous version settled 71. The current version returns **45 proofs and 51 checked counterexamples**. The last 23 checks were first run after freezing the engine. See the [source mapping and results](benchmarks/university#results) for what those counts measure.
+The [university benchmark](benchmarks/university) covers 96 formal checks drawn from *forall x* Calgary and Yale CS 470. The previous version settled 71. The current version returns **45 proofs and 51 checked counterexamples**. The last 23 checks were first run after freezing the engine. See the [source mapping and results](benchmarks/university#results) for what those counts measure and [where search still stops](benchmarks/university#beyond-the-course-score).
 
 ## Verify a counterexample
 

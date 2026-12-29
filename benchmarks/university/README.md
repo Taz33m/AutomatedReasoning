@@ -24,6 +24,20 @@ The baseline rejected 24 inputs containing equality and returned unknown on `inv
 3. The challenge set scored **9/10** on first use. Giving concrete facts priority over general rules brought the remaining problem, `identity-D`, under the same clause cap. The first 73 questions are now regression tests.
 4. With the engine frozen, nine more derivations and seven contingent sentences yielded **23/23** on first use. Each contingent sentence needs a model where it holds and one where it fails. These checks come from the same textbook. This small, selected sample cannot estimate success across a course.
 
+## Beyond the course score
+
+The printed goal in `identity-D` says two distinct objects cover every F or G. By itself that formula allows fewer than two members. The premises establish the missing lower bound. Can the engine also prove the conclusion when it explicitly requires both objects to belong?
+
+These [three extra probes](probes/bounds.json) were written after the 96 checks. The [frozen version](https://github.com/Taz33m/AutomatedReasoning/tree/5445e4d) hit the 384-clause limit on both stronger goals. The unit-preference strategy now defers pairs where both clauses have more than two literals, ignoring the case selector. It revisits these pairs when shorter inferences run out.
+
+| Probe | Expected | Current result |
+| :--- | :--- | :--- |
+| `exact-iff` uses a biconditional to describe the union | Proof | Proved in 324 generated clauses |
+| `exact-members` asserts both memberships explicitly | Proof | Proved in 312 generated clauses |
+| `four-objects` requires four pairwise distinct names | Counterexample | Unknown at the three-object bound |
+
+Z3 confirmed all three expected outcomes. Run `python benchmarks/university/run.py --probes --csv` to see the remaining miss. The command exits 1 until all probes succeed. Use `python benchmarks/university/oracle.py benchmarks/university/probes/bounds.json` for the separate Z3 check.
+
 ## Reproduce
 
 Run from the repository root with Python 3.10+ and the [backend requirements](../../backend/requirements.txt) installed. No server or external solver is required.
@@ -57,7 +71,7 @@ Z3 agreed with all 96 expected labels with a five-second limit per check. The co
 
 ## Sources
 
-The Calgary cases adapt [*forall x* Calgary](https://forallx.openlogicproject.org/) by Aaron Thomas-Bolduc and Richard Zach, based on work by P. D. Magnus and Tim Button. The adaptations retain the [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). The links below pin the source edition. Constants are capitalized, scopes made explicit and connectives rewritten in the prover syntax. The workbench's **Two roles** uses descriptive names for the two predicates.
+The Calgary cases and the two exact-cardinality probes adapt [*forall x* Calgary](https://forallx.openlogicproject.org/) by Aaron Thomas-Bolduc and Richard Zach, based on work by P. D. Magnus and Tim Button. The adaptations retain the [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). The links below pin the source edition. Constants are capitalized, scopes made explicit and connectives rewritten in the prover syntax. The workbench's **Two roles** uses descriptive names for the two predicates.
 
 | IDs in source order | Exercise block |
 | :--- | :--- |

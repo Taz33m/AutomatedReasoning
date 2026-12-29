@@ -142,6 +142,32 @@ class SearchTests(unittest.TestCase):
                             verify_model(row["axioms"], row["hypothesis"], model)
                         )
 
+    def test_exact_cardinality_probes(self):
+        root = Path(__file__).resolve().parents[1] / "benchmarks/university/probes"
+        cases = json.loads((root / "bounds.json").read_text())
+        self.assertEqual(len(cases), 3)
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                result = decide(case["axioms"], case["hypothesis"])
+                if case["id"] == "four-objects":
+                    self.assertEqual(result["status"], "unknown")
+                    self.assertEqual(result["model_search"], "bounded")
+                else:
+                    self.assertEqual(result["status"], "proved")
+                    self.check_replay(result["steps"])
+
+    def test_delayed_resolution_pairs_are_revisited(self):
+        # Every clause excludes a different truth assignment. No initial
+        # clause is short enough to resolve in the first pass.
+        axioms = [
+            " or ".join(parts)
+            for parts in product(("P", "not P"), ("Q", "not Q"), ("R", "not R"))
+        ]
+        engine = InferenceEngine("unit_preference")
+        proved, _, steps = engine.prove(axioms, "false")
+        self.assertTrue(proved)
+        self.check_replay(steps)
+
     def test_identity_proofs_and_case_split(self):
         for axioms, goal in [
             (["A = B", "R(A,B)"], "R(B,A)"),

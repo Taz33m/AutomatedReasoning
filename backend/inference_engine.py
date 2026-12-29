@@ -1,5 +1,6 @@
 """Bounded resolution refutation. Only a derivation of □ counts as success."""
 
+from collections import deque
 from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
 from time import monotonic
@@ -260,6 +261,7 @@ class InferenceEngine:
         self.proof_steps: list[ProofStep] = []
         self._seen: set[Clause] = set()
         self._facts: set[Literal] = set()
+        self._wide: set[int] = set()
         self._queue: list[tuple[int, int]] = []
         self._units: dict[tuple[str, bool], list[int]] = {}
         self.iteration_count = 0
@@ -350,6 +352,8 @@ class InferenceEngine:
         if len(clause.literals) == 1:
             self._facts.add(clause.literals[0])
         body = [lit for lit in clause.literals if lit.predicate != "$case"]
+        if self.heuristic == "unit_preference" and len(body) > 2:
+            self._wide.add(index)
         if len(body) <= 1:
             literal = (body or clause.literals)[0]
             for other in self._units.get((literal.predicate, not literal.negated), []):
@@ -364,6 +368,13 @@ class InferenceEngine:
         heappush(self._queue, (self._priority(step), index))
         return None
 
+    def _resolve_pair(self, j, i):
+        first, second = self.proof_steps[j], self.proof_steps[i]
+        for step in resolve(first.clause, second.clause, j, i):
+            if reason := self._add(step):
+                return reason
+        return None
+
     def _search(self, seeds):
         for seed in seeds:
             if reason := self._add(seed):
@@ -376,11 +387,19 @@ class InferenceEngine:
         ]
         if self.heuristic == "set_of_support":
             active = [i for i, s in enumerate(self.proof_steps) if not s.support]
-        while self._queue:
+        # Resolving two wide clauses can produce an even wider clause.
+        # Save those pairs by index and revisit them when shorter inferences
+        # dry up. The case selector is a guard, not part of the clause body.
+        deferred = deque()
+        while self._queue or deferred:
             if self.iteration_count >= self.max_iterations:
                 return "iteration_limit"
             self._check_time()
             self.iteration_count += 1
+            if not self._queue:
+                if reason := self._resolve_pair(*deferred.popleft()):
+                    return reason
+                continue
             _, i = heappop(self._queue)
             current = self.proof_steps[i]
             if len(current.clause.literals) > 1 and self._facts.intersection(
@@ -405,9 +424,10 @@ class InferenceEngine:
                     for b in other.clause.literals
                 ):
                     continue
-                for step in resolve(other.clause, current.clause, j, i):
-                    if reason := self._add(step):
-                        return reason
+                if i in self._wide and j in self._wide:
+                    deferred.append((j, i))
+                elif reason := self._resolve_pair(j, i):
+                    return reason
         return "exhausted"
 
     def get_statistics(self):

@@ -18,14 +18,20 @@ def main():
     p.add_argument(
         "--csv", action="store_true", help="Write per-case results to stdout"
     )
+    p.add_argument(
+        "--probes",
+        action="store_true",
+        help="Run the separate search-limit probes only",
+    )
     args = p.parse_args()
+    groups = {"probes/bounds": 3} if args.probes else SETS
     sys.path.insert(0, str(args.checkout.resolve() / "backend"))
     from api import app
     from verify_model import verify_model
 
     client = app.test_client()
     rows, seen = [], set()
-    for group, count in SETS.items():
+    for group, count in groups.items():
         problems = json.loads((HERE / f"{group}.json").read_text())
         if len(problems) != count:
             raise ValueError(f"{group} should have {count} cases")
@@ -57,6 +63,7 @@ def main():
                     "expected": case["expected"],
                     "actual": status,
                     "reason": result.get("reason", result.get("error", "")),
+                    "clauses": result.get("statistics", {}).get("clauses_generated"),
                     "ms": ms,
                     "match": response.status_code == 200 and status == case["expected"],
                 }
@@ -69,7 +76,7 @@ def main():
         for row in rows:
             if not row["match"]:
                 print(row["id"], row["actual"], row["reason"])
-        for group in [*SETS, "total"]:
+        for group in [*groups, "total"]:
             selected = [r for r in rows if group == "total" or r["group"] == group]
             matches = sum(r["match"] for r in selected)
             print(
