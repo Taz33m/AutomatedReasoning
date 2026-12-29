@@ -17,6 +17,8 @@ Each row in the JSON files asks one entailment question. All runs use the defaul
 | [After the freeze](final.json) | 21/23 | 23/23 | 9 | 14 |
 | **Total** | **71/96** | **96/96** | **45** | **51** |
 
+The [harder benchmark](harder) reports 70 further checks separately.
+
 The baseline rejected 24 inputs containing equality and returned unknown on `invalid-08`. Every decisive answer agreed with the expected result.
 
 1. Adding identity rules and interpreting equality as object identity closed the ten development misses.
@@ -34,9 +36,9 @@ These [three extra probes](probes/bounds.json) were written after the 96 checks.
 | :--- | :--- | :--- |
 | `exact-iff` uses a biconditional to describe the union | Proof | Proved in 324 generated clauses |
 | `exact-members` asserts both memberships explicitly | Proof | Proved in 312 generated clauses |
-| `four-objects` requires four pairwise distinct names | Counterexample | Unknown at the three-object bound |
+| `four-objects` requires four pairwise distinct names | Counterexample | Checked counterexample with four objects |
 
-Z3 confirmed all three expected outcomes. Run `python benchmarks/university/run.py --probes --csv` to see the remaining miss. The command exits 1 until all probes succeed. Use `python benchmarks/university/oracle.py benchmarks/university/probes/bounds.json` for the separate Z3 check.
+Z3 confirmed all three expected outcomes. Run `python benchmarks/university/run.py --probes --csv` to reproduce the three results. The [harder benchmark](harder) extends this exercise from four objects to nine and records the next failures. Use `python benchmarks/university/oracle.py benchmarks/university/probes/bounds.json` for the separate Z3 check.
 
 ## Reproduce
 

@@ -19,7 +19,7 @@ The result is **COUNTEREXAMPLE**. In this two-person world, each person trusts o
 
 Swap the two formulas and the result is **PROVED**. If one person has everyone’s trust, that person supplies a witness for every row.
 
-[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [University benchmark](benchmarks/university) · [Search limits](#search-and-limits)
+[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [University benchmark](benchmarks/university) · [Harder problems](benchmarks/university/harder) · [Search limits](#search-and-limits)
 
 ![The workbench shows both quantifier orders and a checked interpretation of Trusts on two people.](docs/trust.png)
 
@@ -62,7 +62,22 @@ python3 backend/check.py \
 
 The two people missing from the lists can be different. With only two people, the person without one role would have to lack both. The old two-object search returned **Unknown**. The workbench now finds the three-person counterexample. Switch `Host(2)` to false. All three premises stay true and the conclusion turns true in this model.
 
-The [university benchmark](benchmarks/university) covers 96 formal checks drawn from *forall x* Calgary and Yale CS 470. The previous version settled 71. The current version returns **45 proofs and 51 checked counterexamples**. The last 23 checks were first run after freezing the engine. See the [source mapping and results](benchmarks/university#results) for what those counts measure and [where search still stops](benchmarks/university#beyond-the-course-score).
+### What changes with a fifth person?
+
+Choose **Examples → Dinner for five**. Can five guests avoid having three mutual friends or three mutual strangers? Each true cell means one guest knows another. The friendships form a ring. No three guests form a triangle, and the same holds for the strangers.
+
+1. Switch `Edge(0, 1)` to true. The symmetry axiom fails because the change only goes one way.
+2. Switch `Edge(1, 0)` to true. All premises hold again. Guests 0, 1 and 4 now form a triangle, so the edited model no longer refutes the goal.
+
+With six guests, a triangle of friends or strangers is inevitable. The prover still returns **Unknown** on that version. See the [argument and source](benchmarks/university/harder/held.md#graphs).
+
+| Benchmark | Result |
+| :--- | :--- |
+| [Calgary and Yale](benchmarks/university) | 96/96, with 45 proofs and 51 checked counterexamples |
+| [Four-object and exact-cardinality probes](benchmarks/university#beyond-the-course-score) | 3/3 |
+| [Harder problems](benchmarks/university/harder) | 60/70, including 29 of 30 Pelletier theorems |
+
+The [case-by-case results](benchmarks/university/harder/results.csv) distinguish the first run on fresh cases from subsequent tuning.
 
 ## Verify a counterexample
 
@@ -146,15 +161,17 @@ Set `counterexamples: true` to enable the same model search as the workbench. A 
 
 ## Search and limits
 
-The [parser](backend/logic_parser.py) standardizes bound variables and introduces fresh Skolem terms such as `$s1(x)`. The [engine](backend/inference_engine.py) applies resolution and factoring with an occurs check. Choose `unit_preference`, `size_weight`, `breadth_first` or `set_of_support`. The last prioritizes the negated hypothesis before falling back to unrestricted search. The default `hybrid` tries other strategies when a search budget runs out.
+The [parser](backend/logic_parser.py) standardizes bound variables and introduces fresh Skolem terms such as `$s1(x)`. The [engine](backend/inference_engine.py) applies resolution and factoring with an occurs check. Choose `unit_preference`, `size_weight`, `breadth_first`, `set_of_support` or `literal_selection`. Set of support begins with the negated hypothesis. Literal selection limits which literals can cancel to reduce branching. The default `hybrid` tries other strategies when a search budget runs out.
 
-Proof steps marked `identity` use reflexivity, symmetry, transitivity or substitution in a predicate or function. For a closed goal `A iff B`, the internal symbol `$case` selects the possibility that A holds and B fails. Its negation selects the reverse. A successful proof rules out both possibilities.
+Proof steps marked `identity` use reflexivity, symmetry, transitivity or substitution in a predicate or function. For a goal `A iff B`, optionally preceded by universal quantifiers, the internal symbol `$case` selects the possibility that A holds and B fails. Its negation selects the reverse. A successful proof rules out both possibilities.
 
 This educational prover has bounded search and no arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
 
-When enabled, [model search](backend/counterexample.py) tries one, two and then three objects. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The search assigns values as clauses require them. It limits visible tables to 128 entries in total, pending assignments to 256 and evaluation work to 100,000 reads per size. The verifier also has an independent 100,000-step budget. A limit or failed check leaves the answer unknown.
+[Model search](backend/counterexample.py) tries domains of **one through eight objects**. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The table limit is 128 entries including constants. The first search allows 256 pending assignments and 100,000 reads per size. If it runs out of work on a problem without constants or functions, a [second search](backend/relational.py) expands quantifiers over the domain and tries Boolean assignments, with limits of 50,000 formula visits and 100,000 clause visits per size.
 
-Try requiring four distinct objects. The axiom is satisfiable. The expected result is **Unknown** because all supported domains are too small.
+The [verifier](backend/verify_model.py) evaluates the original formulas in a separate budget of 100,000 steps. A checked model demonstrates that its size is sufficient. A smaller size may have exceeded a search limit. No finite search failure counts as a proof.
+
+Try requiring four distinct objects. The following command prints a checked counterexample with one object per name. Choose **Examples → Four seats** to see those same four people in a directed cycle.
 
 ```sh
 python3 backend/check.py --axiom 'A != B and A != C and A != D and B != C and B != D and C != D' --goal false
@@ -168,6 +185,7 @@ With the virtual environment active, run these commands from the repository root
 python -m unittest discover -s backend -v
 python backend/test_benchmarks.py
 python benchmarks/university/run.py
+python benchmarks/university/run.py --probes
 cd frontend
 npm ci
 npm run typecheck
@@ -177,7 +195,7 @@ npm run build
 npm test
 ```
 
-The tests replay proof steps, compare 169 propositional entailments with truth tables and check that none of four resolution strategies proves any of 913 pairs with known two-element countermodels. Browser tests exercise the real API, keyboard editing, proof navigation, stale responses and mobile layouts.
+The tests replay proof steps, compare 169 propositional entailments with truth tables and check that none of five resolution strategies proves any of 913 pairs with known two-element countermodels. Browser tests exercise the real API, keyboard editing, proof navigation, stale responses and mobile layouts.
 
 The [end-to-end test](backend/test_counterexample.py) tries all 1,024 ordered pairs of 32 small formulas. It checks the returned models against [handwritten truth conditions](backend/test_countermodels.py), including the case where two constants name the same object. It requires a resolution proof for every remaining pair.
 

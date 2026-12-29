@@ -139,7 +139,7 @@ class CounterexampleTests(unittest.TestCase):
             self.assertEqual(result["status"], "unknown")
             self.assertEqual(result["model_search"], why)
             self.assertNotIn("counterexample", result)
-        with patch("counterexample.MAX_WORK", 1):
+        with patch("counterexample.MAX_WORK", 1), patch("relational.MAX_EXPANSION", 1):
             self.assertEqual(self.check([EACH], SHARED)["model_search"], "work_limit")
         with patch("counterexample.verify_model", return_value=False):
             self.assertEqual(self.check([EACH], SHARED)["model_search"], "unverified")
@@ -149,6 +149,30 @@ class CounterexampleTests(unittest.TestCase):
         self.assertEqual(
             (truth["status"], truth["reason"]), ("unknown", "iteration_limit")
         )
+
+    def test_relational_fallback_checks_original_input(self):
+        # Force the first search to yield. The second path must agree
+        # with direct evaluation, including equality, shadowing and iff.
+        with patch("counterexample.MAX_WORK", 1):
+            for premises, goal in [
+                ([EACH], SHARED),
+                (["forall x (P(x) iff not Q(x))", "exists x P(x)"], "forall x P(x)"),
+                (["R or S", "not S"], "false"),
+                (["forall x exists x (P(x) and x = x)"], "forall x P(x)"),
+                (["exists x exists y x != y"], "false"),
+            ]:
+                with self.subTest(goal=goal):
+                    result = self.check(premises, goal)
+                    self.assertTrue(verify_model(**result["counterexample"]))
+            with patch("counterexample.verify_model", return_value=False):
+                result = self.check([EACH], SHARED)
+                self.assertEqual(result["model_search"], "unverified")
+                self.assertNotIn("counterexample", result)
+            with patch("relational.MAX_VISITS", 0):
+                self.assertEqual(self.check([EACH], SHARED)["status"], "unknown")
+            # A named constant or function requires the other search.
+            for goal in ("P(A)", "forall x P(f(x))"):
+                self.assertEqual(self.check([], goal)["status"], "unknown")
 
     def test_large_models_can_have_aliases_and_unnamed_objects(self):
         names = "ABCDEFGH"

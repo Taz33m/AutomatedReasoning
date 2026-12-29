@@ -472,7 +472,19 @@ class InferenceEngine:
                     for b in other.clause.literals
                 ):
                     continue
-                if i in self._wide and j in self._wide:
+                # First use the problem's own facts. General equality
+                # axioms can generate many larger clauses before a single
+                # useful substitution. Reflexivity remains immediately active.
+                defer_identity = (
+                    self.heuristic in ("set_of_support", "literal_selection")
+                    and other.operation == "identity"
+                    and len(other.clause.literals) > 1
+                    and (
+                        len(current.clause.literals) > 1
+                        or current.clause.literals[0].predicate != "="
+                    )
+                )
+                if defer_identity or (i in self._wide and j in self._wide):
                     deferred.append((j, i))
                 elif reason := self._resolve_pair(j, i):
                     return reason

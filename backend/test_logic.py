@@ -157,6 +157,47 @@ class SearchTests(unittest.TestCase):
                     self.assertEqual(result["status"], "proved")
                     self.check_replay(result["steps"])
 
+    def test_harder_exercises(self):
+        root = Path(__file__).resolve().parents[1] / "benchmarks/university/harder"
+        # A known miss is allowed to improve. A false decision always fails.
+        open_cases = {
+            "names-9",
+            "profiles-9",
+            "order-9",
+            "orbit-9",
+            "pelletier-34",
+            "party-6",
+            "lattice-order",
+            "lattice-distribution",
+            "seating-arrivals",
+            "seating-orientation",
+        }
+        seen = set()
+        for group, count in (("scaling", 24), ("pelletier", 30), ("held", 16)):
+            rows = json.loads((root / f"{group}.json").read_text())
+            self.assertEqual(len(rows), count)
+            for row in rows:
+                key = row["id"]
+                self.assertNotIn(key, seen)
+                seen.add(key)
+                with self.subTest(exercise=key):
+                    result = decide(row["axioms"], row["hypothesis"])
+                    if result["status"] == "unknown" and key in open_cases:
+                        self.assertFalse(result["proved"])
+                        self.assertNotIn("counterexample", result)
+                        continue
+                    self.assertEqual(result["status"], row["expected"])
+                    if result["proved"]:
+                        self.check_replay(result["steps"])
+                    else:
+                        model = result["counterexample"]["model"]
+                        self.assertTrue(
+                            verify_model(row["axioms"], row["hypothesis"], model)
+                        )
+                        if "minimum" in row:
+                            self.assertEqual(model["size"], row["minimum"])
+        self.assertTrue(open_cases <= seen)
+
     def test_quantified_equivalence_shares_its_witness(self):
         # A counterexample to a universally quantified equivalence needs
         # both sides to disagree on the *same* object.
@@ -224,6 +265,7 @@ class SearchTests(unittest.TestCase):
                             "Who trusts whom?",
                             "Two roles",
                             "Four seats",
+                            "Dinner for five",
                         ),
                     )
                     if proved:

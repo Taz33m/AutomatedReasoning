@@ -220,7 +220,10 @@ test('reverse a link in Four seats on a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/')
   await button(page, 'Examples').click()
-  await page.getByRole('dialog').getByRole('button', { name: /Four seats/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Four seats/ })
+    .click()
   const seats = page.getByRole('table', { name: 'Next' })
   await expect(seats.getByRole('button', { pressed: true })).toHaveCount(4)
   await expect(button(page, 'Next(0, 1)')).toHaveAttribute('aria-pressed', 'true')
@@ -305,4 +308,20 @@ test('substitute equals, then remove the identity and inspect the counterexample
   await button(page, 'Host(2)').click()
   await expect(page.getByText(/hypothesis holds in this model/)).toBeVisible()
   await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'True', 'True'])
+})
+
+test('adding a friendship completes a triangle at dinner', async ({ page }) => {
+  await launch(page)
+  await button(page, 'Examples').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Dinner for five/ })
+    .click()
+  await expect(page.locator('.domain')).toContainText('{0, 1, 2, 3, 4}')
+  await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'True', 'False'])
+  await button(page, 'Edge(0, 1)').click()
+  await expect(page.getByText(/Axiom 2 is false/)).toBeVisible()
+  await button(page, 'Edge(1, 0)').click()
+  await expect(page.locator('.checks strong')).toHaveText(['True', 'True', 'True', 'True'])
+  await expect(button(page, 'Save JSON')).toHaveCount(0)
 })

@@ -2,6 +2,7 @@
 
 from itertools import product
 
+import relational
 from inference_engine import (
     MAX_CLAUSES,
     MAX_ITERATIONS,
@@ -148,6 +149,7 @@ def find_counterexample(axioms, hypothesis):
             clauses.extend(parser.convert(formula, negate=i == len(axioms)))
             if len(clauses) > MAX_CLAUSES:
                 raise SearchLimit
+        pure_relations = not constants and all(name[0].isupper() for name in arities)
         limited = False
         for size in DOMAIN_SIZES:
             if len(constants) + sum(size**n for n in arities.values()) > MAX_ENTRIES:
@@ -159,7 +161,16 @@ def find_counterexample(axioms, hypothesis):
                 # A larger domain can satisfy the same constraints with less
                 # backtracking. Track gaps rather than claiming exhaustion.
                 limited = True
-                continue
+                if not pure_relations:
+                    continue
+                try:
+                    cells = relational.Grounding(size, arities).solve(formulas)
+                except relational.Limit:
+                    continue
+                if cells is None:
+                    continue
+                search.cells = cells
+                found = True
             if found:
                 model = search.export(arities, constants)
                 if verify_model(axioms, hypothesis, model):

@@ -32,7 +32,9 @@ jobs:
           python -m unittest discover
           python test_benchmarks.py
       - name: Score university exercises through the API
-        run: python benchmarks/university/run.py
+        run: |
+          python benchmarks/university/run.py
+          python benchmarks/university/run.py --probes
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"

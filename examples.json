@@ -49,6 +49,17 @@
   },
   {
     "axioms": [
+      "forall x not Edge(x,x)",
+      "forall x forall y (Edge(x,y) implies Edge(y,x))",
+      "exists a exists b exists c exists d exists e (a != b and a != c and a != d and a != e and b != c and b != d and b != e and c != d and c != e and d != e)"
+    ],
+    "description": "Among five guests, must there be three mutual friends or three mutual strangers?",
+    "hypothesis": "exists x exists y exists z (x != y and x != z and y != z and ((Edge(x,y) and Edge(y,z) and Edge(z,x)) or (not Edge(x,y) and not Edge(y,z) and not Edge(z,x))))",
+    "hint": "Each guest knows two others. The friendships form a five-cycle. Add both directions of the friendship between guests 0 and 1 to make a triangle with guest 4.",
+    "name": "Dinner for five"
+  },
+  {
+    "axioms": [
       "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
       "R(A, B)",
       "R(B, C)"
