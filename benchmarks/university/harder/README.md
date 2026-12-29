@@ -1,10 +1,52 @@
-# Five guests can avoid a triangle. Six cannot.
+# Harder logic benchmarks
+
+[Results by case](results.csv) · [Reproduce the runs](#how-to-reproduce) · [Seven open cases](#what-is-still-open)
+
+| Block | [Before table search](https://github.com/Taz33m/AutomatedReasoning/tree/21c778f) | [First table solver](https://github.com/Taz33m/AutomatedReasoning/tree/5c92f81) | Current |
+| :--- | ---: | ---: | ---: |
+| [Scaling](scaling.json) | 20/24 | 20/24 | 20/24 |
+| [Pelletier 18–47](pelletier.md) | 30/30 | 30/30 | 30/30 |
+| [Course variants](held.md) | 15/16 | 16/16 | 16/16 |
+| **Original harder suite** | **65/70** | **66/70** | **66/70** |
+| [Dinner transfer](transfer.md) | 16/16 | 16/16 | 16/16 |
+| [Finite algebra](algebra.md) | 1/13 | **6/13** | 10/13 |
+| [Schedules and buffers](sweep.md) | 4/10 | **10/10** | 10/10 |
+
+## Why a five-object model was hard to find
+
+The original search exhausted its work allowance trying values for meet and join. Both tables fit in 50 cells. When an equation related two unknown cells, the search could still guess their values independently and discover a conflict later.
+
+The [table solver](../../../backend/table_search.py) keeps a set of possible values for each cell. For example, if an axiom requires `meet(x,join(x,y)) = x`, any value of `join(x,y)` that would make the meet impossible can be ruled out. A change triggers another look at every affected constraint. The solver checks a completed interpretation against the original formulas before accepting it.
+
+The returned [pentagon](../../../README.md#two-failures-in-125-triples) differs from the diamond used in the [independent reference model](audit_held.py). Both satisfy all premises and refute the same law. Choose **Examples → Lattice distributivity** to step through the two failures in the pentagon.
+
+## What transferred?
+
+The two new sets were prepared separately and sealed before the first table solver saw them. On first use it answered **16/23**, up from 5/23. It found five new algebra counterexamples, including a seven-object Steiner quasigroup, and correctly handled all ten scheduling and buffer cases at their minimum sizes.
+
+Four more algebra counterexamples followed after examining the misses. The solver now breaks symmetry between unnamed objects while filling operations, shares lookup rows between expressions and waits for multiple unknown arguments to settle before indexing a table. The eight-element ring uses both binary operations and all 128 available entries. The general limits on domain and certificate size stayed the same.
+
+The [algebra audit](audit_algebra.py) supplies explicit models for the nine negative cases, checks that all four strengthened premise sets have models and asks Z3 to prove the four controls. The [scaling generator](make_sweep.py) supplies a separate checked construction at each size. The search sees only the formulas. Benchmark labels and reference tables stay outside the prover.
+
+**Order sensitivity.** Reversing the premises and trying five seeded shuffles on each of the 19 new counterexample cases and the original lattice question gave 120/120 checked models. Some orders repeat. These checks count separately from the benchmark scores. The [small-table tests](../../../backend/test_table_search.py) also compare 64 pairs of laws against an exhaustive enumeration of all 16 binary operations on two elements.
+
+## What is still open?
+
+All seven remaining questions returned **Unknown**. No decisive answer disagreed with a label.
+
+| Cases | Evidence | Next experiment |
+| :--- | :--- | :--- |
+| Four size-nine cases | Each requires nine objects. Model search and certificate checking currently accept up to eight. | Measure the cost of larger tables separately from the number of objects. |
+| [Modular interval return and orthogonal projection](algebra.md#why-the-four-strengthened-cases-follow) | Both follow from substitutions into the modular law. The current proof search reaches its clause limit. | Try rewriting a subterm using a known equality and record the substitution for replay. |
+| [Involutory products](algebra.md#why-the-four-strengthened-cases-follow) | Every element is its own inverse. The proof must connect the two possible expressions for the inverse of a product. | Test whether the same rewriting approach handles associativity and identity laws. |
+
+## Earlier results
 
 Open **Examples → Dinner for five** in the [workbench](../../../README.md#run-the-workbench) and choose **Try Dinner for six**. One more distinct guest changes a checked counterexample into a proof.
 
 [Compare the formulas](held.json) · [Source and short argument](held.md#graphs) · [Results by case](results.csv)
 
-| Block | [Original](https://github.com/Taz33m/AutomatedReasoning/tree/2c1938e) | [First engine](https://github.com/Taz33m/AutomatedReasoning/tree/1747e59) | [Before dinner](https://github.com/Taz33m/AutomatedReasoning/tree/a118741) | [Ground proofs](https://github.com/Taz33m/AutomatedReasoning/tree/a6eb906) | Current |
+| Block | [Original](https://github.com/Taz33m/AutomatedReasoning/tree/2c1938e) | [First engine](https://github.com/Taz33m/AutomatedReasoning/tree/1747e59) | [Before dinner](https://github.com/Taz33m/AutomatedReasoning/tree/a118741) | [Ground proofs](https://github.com/Taz33m/AutomatedReasoning/tree/a6eb906) | [Dinner follow-up](https://github.com/Taz33m/AutomatedReasoning/tree/21c778f) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | [Minimum domain size](scaling.json) | 0/24 | 20/24 | 20/24 | 20/24 | 20/24 |
 | [Pelletier 18–47](pelletier.md) | 26/30 | 29/30 | 29/30 | 30/30 | 30/30 |
@@ -12,7 +54,7 @@ Open **Examples → Dinner for five** in the [workbench](../../../README.md#run-
 | Total | 29/70 | 55/70 | 60/70 | 64/70 | **65/70** |
 | [Separate transfer test](transfer.md) | — | — | 10/16 | **13/16** | 16/16 |
 
-The two first-use scores are **6/16** for the course variants and **13/16** for the transfer test. Both sets were prepared separately and sealed before testing their respective solvers. Later scores include fixes informed by those cases. The questions share patterns, and the four-name scaling test repeats an earlier probe. Treat the totals as regression coverage. Every decisive answer matched its label.
+The earlier first-use scores were **6/16** for the course variants and **13/16** for the transfer test. Both sets were prepared separately and sealed before testing their respective solvers. Later scores include fixes informed by those cases. The questions share patterns, and the four-name scaling test repeats an earlier probe. Treat the totals as regression coverage. Every decisive answer matched its label.
 
 ## How the dinner proof works
 
@@ -42,29 +84,24 @@ The [transfer test](transfer.md) includes only two dinner-related pairs. The fir
 
 </details>
 
-## What is still open?
-
-All five remaining cases returned **Unknown**. Each has a counterexample.
-
-| Cases | Evidence | Next experiment |
-| :--- | :--- | :--- |
-| Four size-nine cases | Each requires nine objects. The model search and certificate format accept up to eight. | Measure the cost of larger tables separately from the number of objects. |
-| [Lattice distribution](held.md#lattices-and-seating) | A five-element diamond refutes the law. The search reaches its work limit even though the two operation tables fit. | Propagate equalities while filling the meet and join tables. |
-
 ## How to reproduce
 
-Run from the repository root with the [backend dependencies](../../../backend/requirements.txt). Each invocation scores the same JSON through the local Flask test client. Exit code 1 reports outstanding misses. Use `--csv` for each case’s status, final strategy clause count, model-search outcome, domain size and local timing.
+Run from the repository root with the [backend dependencies](../../../backend/requirements.txt). The benchmark runner sends each question through the local Flask test client. The order checks and reference generator run directly in Python. Exit code 1 reports outstanding misses. Use `--csv` for each case’s status, final strategy clause count, model-search outcome, domain size and local timing.
 
 ```sh
 python benchmarks/university/run.py --harder
 python benchmarks/university/run.py --transfer
-python benchmarks/university/run.py --harder --csv > current.csv
-git worktree add --detach ../previous-prover a118741
-python benchmarks/university/run.py --harder --checkout ../previous-prover --csv > before.csv
+python benchmarks/university/run.py --algebra
+python benchmarks/university/run.py --sweep
+python benchmarks/university/harder/check_orders.py
+python benchmarks/university/harder/make_sweep.py
+python benchmarks/university/run.py --algebra --csv > current.csv
+git worktree add --detach ../previous-prover 21c778f
+python benchmarks/university/run.py --algebra --checkout ../previous-prover --csv > before.csv
 git worktree remove ../previous-prover
 ```
 
-Use `a6eb906` in place of `a118741` to reproduce the first ground solver. Either checkout also works with `--transfer`. Run `python -m unittest discover -s backend` to replay proofs and check exported models. The [regression test](../../../backend/test_logic.py) permits an unknown on the five open cases and rejects a wrong answer on any case.
+Use `5c92f81` in place of `21c778f` to reproduce the first table solver. Keep the current runner and change only the solver checkout. The `--harder` and `--algebra` runs currently exit 1 for the four scaling and three algebra misses respectively. See [the algebra audit](algebra.md#reproduction) for the optional Z3 check. Run `python -m unittest discover -s backend` to replay proofs and check exported models. The [regression test](../../../backend/test_logic.py) permits an unknown on the seven open cases and rejects a wrong answer on any case.
 
 ### How the answers were checked
 

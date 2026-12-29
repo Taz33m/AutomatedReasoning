@@ -1,0 +1,215 @@
+[
+  {
+    "id": "alg-interval-return",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x"
+    ],
+    "hypothesis": "forall x forall y forall z ((meet(meet(y,z),x) = meet(y,z) and meet(x,z) = x) implies meet(join(x,y),z) = x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-modular-interval-return",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x forall y forall z join(x,meet(y,join(x,z))) = meet(join(x,y),join(x,z))"
+    ],
+    "hypothesis": "forall x forall y forall z ((meet(meet(y,z),x) = meet(y,z) and meet(x,z) = x) implies meet(join(x,y),z) = x)",
+    "expected": "proved"
+  },
+  {
+    "id": "alg-ortho-projection",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x meet(Bottom,x) = Bottom",
+      "forall x join(Top,x) = Top",
+      "forall x meet(Top,x) = x",
+      "forall x join(Bottom,x) = x",
+      "Bottom != Top",
+      "forall x meet(dual(x),x) = Bottom",
+      "forall x join(dual(x),x) = Top",
+      "forall x dual(dual(x)) = x",
+      "forall x forall y meet(x,y) = dual(join(dual(x),dual(y)))"
+    ],
+    "hypothesis": "forall x forall y join(x,meet(dual(x),join(x,y))) = join(x,y)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-modular-ortho-projection",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x meet(Bottom,x) = Bottom",
+      "forall x join(Top,x) = Top",
+      "forall x meet(Top,x) = x",
+      "forall x join(Bottom,x) = x",
+      "Bottom != Top",
+      "forall x meet(dual(x),x) = Bottom",
+      "forall x join(dual(x),x) = Top",
+      "forall x dual(dual(x)) = x",
+      "forall x forall y meet(x,y) = dual(join(dual(x),dual(y)))",
+      "forall x forall y forall z join(x,meet(y,join(x,z))) = meet(join(x,y),join(x,z))"
+    ],
+    "hypothesis": "forall x forall y join(x,meet(dual(x),join(x,y))) = join(x,y)",
+    "expected": "proved"
+  },
+  {
+    "id": "alg-modular-ortho-distribution",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x meet(Bottom,x) = Bottom",
+      "forall x join(Top,x) = Top",
+      "forall x meet(Top,x) = x",
+      "forall x join(Bottom,x) = x",
+      "Bottom != Top",
+      "forall x meet(dual(x),x) = Bottom",
+      "forall x join(dual(x),x) = Top",
+      "forall x dual(dual(x)) = x",
+      "forall x forall y meet(x,y) = dual(join(dual(x),dual(y)))",
+      "forall x forall y forall z join(x,meet(y,join(x,z))) = meet(join(x,y),join(x,z))"
+    ],
+    "hypothesis": "forall x forall y forall z meet(x,join(y,z)) = join(meet(x,y),meet(x,z))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-heyting-prelinearity",
+    "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(meet(x,y),z) = meet(x,meet(y,z))",
+      "forall x forall y forall z join(join(x,y),z) = join(x,join(y,z))",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x meet(Bottom,x) = Bottom",
+      "forall x join(Top,x) = Top",
+      "forall x meet(Top,x) = x",
+      "forall x join(Bottom,x) = x",
+      "Bottom != Top",
+      "forall x forall y forall z meet(x,join(y,z)) = join(meet(x,y),meet(x,z))",
+      "forall x forall y forall z (meet(meet(x,y),z) = meet(x,y) iff meet(x,res(y,z)) = x)"
+    ],
+    "hypothesis": "forall x forall y join(res(x,y),res(y,x)) = Top",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-steiner-translation",
+    "axioms": [
+      "forall x line(x,x) = x",
+      "forall x forall y line(x,y) = line(y,x)",
+      "forall x forall y line(x,line(x,y)) = y"
+    ],
+    "hypothesis": "forall x forall y forall z line(x,line(y,z)) = line(line(x,y),line(x,z))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-medial-steiner-translation",
+    "axioms": [
+      "forall x line(x,x) = x",
+      "forall x forall y line(x,y) = line(y,x)",
+      "forall x forall y line(x,line(x,y)) = y",
+      "forall x forall y forall z forall w line(line(x,y),line(z,w)) = line(line(x,z),line(y,w))"
+    ],
+    "hypothesis": "forall x forall y forall z line(x,line(y,z)) = line(line(x,y),line(x,z))",
+    "expected": "proved"
+  },
+  {
+    "id": "alg-latin-reflections",
+    "axioms": [
+      "forall x act(x,x) = x",
+      "forall x forall y act(act(x,y),y) = x",
+      "forall x forall y forall z act(act(x,y),z) = act(act(x,z),act(y,z))",
+      "forall x forall y forall z (act(x,y) = act(x,z) implies y = z)",
+      "forall x forall y exists z act(x,z) = y"
+    ],
+    "hypothesis": "forall x forall y act(x,y) = act(y,x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-central-squares",
+    "axioms": [
+      "forall x forall y forall z mul(mul(x,y),z) = mul(x,mul(y,z))",
+      "forall x mul(Unit,x) = x",
+      "forall x mul(x,Unit) = x",
+      "forall x mul(mul(x,x),mul(x,x)) = Unit",
+      "forall x forall y mul(mul(x,x),y) = mul(y,mul(x,x))"
+    ],
+    "hypothesis": "forall x forall y mul(x,y) = mul(y,x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-involutory-products",
+    "axioms": [
+      "forall x forall y forall z mul(mul(x,y),z) = mul(x,mul(y,z))",
+      "forall x mul(Unit,x) = x",
+      "forall x mul(x,Unit) = x",
+      "forall x mul(mul(x,x),mul(x,x)) = Unit",
+      "forall x forall y mul(mul(x,x),y) = mul(y,mul(x,x))",
+      "forall x mul(x,x) = Unit"
+    ],
+    "hypothesis": "forall x forall y mul(x,y) = mul(y,x)",
+    "expected": "proved"
+  },
+  {
+    "id": "alg-triangular-ring",
+    "axioms": [
+      "forall x forall y plus(x,y) = plus(y,x)",
+      "forall x forall y forall z plus(plus(x,y),z) = plus(x,plus(y,z))",
+      "forall x forall y plus(plus(x,x),y) = y",
+      "forall x forall y forall z mul(mul(x,y),z) = mul(x,mul(y,z))",
+      "forall x forall y forall z mul(x,plus(y,z)) = plus(mul(x,y),mul(x,z))",
+      "forall x forall y forall z mul(plus(x,y),z) = plus(mul(x,z),mul(y,z))",
+      "exists e forall x (mul(e,x) = x and mul(x,e) = x)"
+    ],
+    "hypothesis": "forall x forall y mul(x,y) = mul(y,x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "alg-inverse-monoid-projections",
+    "axioms": [
+      "forall x forall y forall z compose(compose(x,y),z) = compose(x,compose(y,z))",
+      "forall x compose(Id,x) = x",
+      "forall x compose(x,Id) = x",
+      "forall x rev(rev(x)) = x",
+      "forall x forall y rev(compose(x,y)) = compose(rev(y),rev(x))",
+      "forall x compose(compose(x,rev(x)),x) = x",
+      "forall x forall y compose(compose(x,rev(x)),compose(y,rev(y))) = compose(compose(y,rev(y)),compose(x,rev(x)))"
+    ],
+    "hypothesis": "forall x forall y compose(compose(x,rev(x)),y) = compose(y,compose(x,rev(x)))",
+    "expected": "counterexample"
+  }
+]

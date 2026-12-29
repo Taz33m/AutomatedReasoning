@@ -15,7 +15,8 @@ import {
   SquareTerminal,
   TriangleAlert,
 } from 'lucide-react'
-import { type Proof, type Step, methodName, saveJSON } from './logic'
+import { type Problem, type Proof, type Step, methodName, saveJSON } from './logic'
+import { readLattice } from './lattice'
 
 function bindings(map: Record<string, string>) {
   return Object.entries(map)
@@ -202,16 +203,33 @@ function Derivation({ proof }: { proof: Proof }) {
 export default function ProofPanel({
   proof,
   hint,
+  latticeProblem,
   children,
 }: {
   proof: Proof
   hint?: string
+  latticeProblem?: Problem
   children?: ReactNode
 }) {
   const [text, setText] = useState(false)
   const [copy, setCopy] = useState<'Copy' | 'Copied' | 'Select text to copy'>('Copy')
-  if (proof.counterexample) {
-    return <Counterexample original={proof.counterexample} proof={proof} hint={hint} />
+  if (proof.counterexample || proof.status === 'counterexample') {
+    const lattice = latticeProblem && readLattice(latticeProblem, proof.counterexample)
+    if (
+      !proof.counterexample ||
+      proof.status !== 'counterexample' ||
+      (latticeProblem && !lattice)
+    ) {
+      return (
+        <div className="placeholder" role="alert">
+          <h3>Couldn’t verify this model</h3>
+          <p>Run the search again to check the current formulas.</p>
+        </div>
+      )
+    }
+    return (
+      <Counterexample original={proof.counterexample} proof={proof} hint={hint} lattice={lattice} />
+    )
   }
   const conflict = proof.reason === 'inconsistent_axioms'
   const proved = proof.status === 'proved'

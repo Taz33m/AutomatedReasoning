@@ -11,6 +11,7 @@ from itertools import product
 
 MAX_EXPANSION = 100_000
 MAX_VISITS = 400_000
+MAX_LINKS = 200_000
 MAX_NODES = 2048
 MAX_CELLS = 256
 
@@ -33,8 +34,10 @@ class Tables:
         self.masks = [1 << i for i in self.domain] + [2]
         self.cells = {}
         self.terms = {}
+        self.layouts = {}
         self.rules = []
         self.watch = defaultdict(list)
+        self.links = MAX_LINKS
         self.expansion = MAX_EXPANSION
         self.work = MAX_VISITS
         self.nodes = 0
@@ -48,6 +51,9 @@ class Tables:
         self.rules.append(rule)
         for x in set(variables):
             if x > self.size:
+                self.links -= 1
+                if self.links < 0:
+                    raise Limit
                 self.watch[x].append(index)
 
     def cell(self, kind, name, args):
@@ -66,17 +72,28 @@ class Tables:
             return self.terms[key]
         # Only arguments whose values are not fixed can vary across rows.
         variables = tuple(dict.fromkeys(x for x in args if x >= self.size))
-        self.expansion -= self.size ** len(variables) * (len(args) + 1)
-        if self.expansion < 0:
-            raise Limit
-        rows = []
-        for values in product(self.domain, repeat=len(variables)):
-            env = dict(zip(variables, values))
-            point = tuple(env.get(x, x) for x in args)
-            cell = self.cell(kind, name, point)
-            rows.append((tuple(1 << v for v in values), cell))
+        # Terms with the same fixed arguments and pattern of repeated
+        # inputs share their lookup rows, even if their argument terms differ.
+        layout = (
+            kind,
+            name,
+            tuple(x if x < self.size else -1 - variables.index(x) for x in args),
+        )
+        if layout in self.layouts:
+            rows = self.layouts[layout]
+        else:
+            self.expansion -= self.size ** len(variables) * (len(args) + 1)
+            if self.expansion < 0:
+                raise Limit
+            rows = []
+            for values in product(self.domain, repeat=len(variables)):
+                env = dict(zip(variables, values))
+                point = tuple(env.get(x, x) for x in args)
+                cell = self.cell(kind, name, point)
+                rows.append(cell)
+            self.layouts[layout] = rows
         out = self.terms[key] = self.allocate(kind)
-        self.register((out, variables, rows), [out, *variables, *(r[1] for r in rows)])
+        self.register((out, variables, rows), [out, *variables, *rows])
         return out
 
     def term(self, term, env):
@@ -147,25 +164,37 @@ class Tables:
             self.narrow(masks, changed, a, ~y)
 
     def element(self, masks, changed, out, variables, rows):
-        support = [0] * len(variables)
-        possible = 0
-        only = None
-        for bits, cell in rows:
-            if not masks[cell] & masks[out]:
-                continue
-            for i, x in enumerate(variables):
-                if not bits[i] & masks[x]:
-                    break
-            else:
-                only = cell if possible == 0 else None
-                possible |= masks[cell]
-                for i, bit in enumerate(bits):
-                    support[i] |= bit
-        self.narrow(masks, changed, out, possible)
-        for i, x in enumerate(variables):
-            self.narrow(masks, changed, x, support[i])
-        if only is not None:
-            self.narrow(masks, changed, only, masks[out])
+        # For one variable, project the viable lookup rows onto both the
+        # input and output. A repeated argument shares the same variable.
+        if len(variables) == 1:
+            arg = variables[0]
+            choices = masks[arg]
+            self.work -= choices.bit_count()
+            support = possible = 0
+            while choices:
+                bit = choices & -choices
+                choices ^= bit
+                results = masks[rows[bit.bit_length() - 1]]
+                if results & masks[out]:
+                    support |= bit
+                    possible |= results
+            self.narrow(masks, changed, arg, support)
+            self.narrow(masks, changed, out, possible)
+            if support.bit_count() > 1:
+                return
+            offset = support.bit_length() - 1
+        else:
+            # Avoid scanning a Cartesian product on every update. Wait
+            # until the inputs determine a row. All are watched above.
+            self.work -= 1
+            offset = 0
+            for arg in variables:
+                if masks[arg].bit_count() != 1:
+                    return
+                offset = offset * self.size + masks[arg].bit_length() - 1
+        cell = rows[offset]
+        self.narrow(masks, changed, cell, masks[out])
+        self.narrow(masks, changed, out, masks[cell])
 
     def propagate(self, masks, initial):
         pending = deque(initial)
@@ -174,21 +203,23 @@ class Tables:
             index = pending.popleft()
             queued.remove(index)
             out, variables, rows = self.rules[index]
-            self.work -= len(rows)
-            if self.work < 0:
+            if self.work <= 0:
                 raise Limit
             changed = []
             if out is None:
+                self.work -= len(rows)
                 self.clause(masks, changed, rows)
             else:
                 self.element(masks, changed, out, variables, rows)
+            if self.work < 0:
+                raise Limit
             for x in changed:
                 for item in self.watch[x]:
                     if item not in queued:
                         pending.append(item)
                         queued.add(item)
 
-    def search(self, masks, initial):
+    def search(self, masks, initial, used=0):
         if self.nodes >= MAX_NODES:
             raise Limit
         self.nodes += 1
@@ -196,29 +227,37 @@ class Tables:
             self.propagate(masks, initial)
         except Conflict:
             return None
-        # Up to relabeling, the next name can use any earlier object or
-        # one fresh object. In particular two names can denote the same one.
-        used = 0
+        # A permutation fixing labels 0..used-1 preserves every decision
+        # on this path. Prefer cells whose arguments use only those labels.
+        # When a new argument is needed, reserve that prefix too. Only one
+        # representative of the remaining interchangeable outputs is needed.
+        predicate = False
         for x in self.names:
             if masks[x].bit_count() > 1:
-                choices = masks[x] & ((2 << used) - 1)
                 break
             used = max(used, masks[x].bit_length())
         else:
-            x = min(
-                (v for v in self.cells.values() if masks[v].bit_count() > 1),
-                key=lambda v: masks[v].bit_count(),
-                default=None,
-            )
-            if x is None:
+            best = None
+            for cell, prefix, is_predicate in self.entries:
+                width = masks[cell].bit_count()
+                if width == 1:
+                    continue
+                rank = max(used, prefix), width
+                if best is None or rank < best:
+                    best = rank
+                    x, predicate = cell, is_predicate
+            if best is None:
                 return masks
-            choices = masks[x]
+            used = best[0]
+        # Boolean results never introduce a domain label.
+        choices = masks[x] if predicate else masks[x] & ((2 << used) - 1)
         while choices:
             choice = choices & -choices
             choices ^= choice
             branch = masks.copy()
             branch[x] = choice
-            result = self.search(branch, self.watch[x])
+            count = used if predicate else max(used, choice.bit_length())
+            result = self.search(branch, self.watch[x], count)
             if result is not None:
                 return result
         return None
@@ -226,6 +265,11 @@ class Tables:
     def solve(self, clauses):
         self.ground(clauses)
         self.names = [v for (kind, _, _), v in self.cells.items() if kind == "const"]
+        self.entries = [
+            (x, max(args, default=-1) + 1, kind == "pred")
+            for (kind, _, args), x in self.cells.items()
+            if kind != "const"
+        ]
         answer = self.search(self.masks, range(len(self.rules)))
         if answer is None:
             return None

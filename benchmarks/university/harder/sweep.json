@@ -1,0 +1,147 @@
+[
+  {
+    "id": "sweep-fixtures-4",
+    "axioms": [
+      "A != B and A != C and A != D and B != C and B != D and C != D",
+      "forall x slot(A,x) = x",
+      "forall x forall y slot(x,y) = slot(y,x)",
+      "forall x forall y forall z (slot(x,y) = slot(x,z) implies y = z)",
+      "slot(B,C) = D"
+    ],
+    "hypothesis": "slot(B,B) = A",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "sweep-buffer-4",
+    "axioms": [
+      "forall x merge(A,x) = x",
+      "forall x merge(x,A) = x",
+      "forall x forall y forall z merge(merge(x,y),z) = merge(x,merge(y,z))",
+      "merge(B,B) = C",
+      "merge(C,B) = D",
+      "merge(D,B) = D"
+    ],
+    "hypothesis": "merge(C,B) = C",
+    "expected": "counterexample",
+    "minimum": 4
+  },
+  {
+    "id": "sweep-fixtures-5",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and B != C and B != D and B != E and C != D and C != E and D != E",
+      "forall x slot(A,x) = x",
+      "forall x forall y slot(x,y) = slot(y,x)",
+      "forall x forall y forall z (slot(x,y) = slot(x,z) implies y = z)",
+      "slot(B,C) = D"
+    ],
+    "hypothesis": "slot(B,B) = A",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "sweep-buffer-5",
+    "axioms": [
+      "forall x merge(A,x) = x",
+      "forall x merge(x,A) = x",
+      "forall x forall y forall z merge(merge(x,y),z) = merge(x,merge(y,z))",
+      "merge(B,B) = C",
+      "merge(C,B) = D",
+      "merge(D,B) = E",
+      "merge(E,B) = E"
+    ],
+    "hypothesis": "merge(D,B) = D",
+    "expected": "counterexample",
+    "minimum": 5
+  },
+  {
+    "id": "sweep-fixtures-6",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and B != C and B != D and B != E and B != F and C != D and C != E and C != F and D != E and D != F and E != F",
+      "forall x slot(A,x) = x",
+      "forall x forall y slot(x,y) = slot(y,x)",
+      "forall x forall y forall z (slot(x,y) = slot(x,z) implies y = z)",
+      "slot(B,C) = D"
+    ],
+    "hypothesis": "slot(B,B) = A",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "sweep-buffer-6",
+    "axioms": [
+      "forall x merge(A,x) = x",
+      "forall x merge(x,A) = x",
+      "forall x forall y forall z merge(merge(x,y),z) = merge(x,merge(y,z))",
+      "merge(B,B) = C",
+      "merge(C,B) = D",
+      "merge(D,B) = E",
+      "merge(E,B) = F",
+      "merge(F,B) = F"
+    ],
+    "hypothesis": "merge(E,B) = E",
+    "expected": "counterexample",
+    "minimum": 6
+  },
+  {
+    "id": "sweep-fixtures-7",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and A != G and B != C and B != D and B != E and B != F and B != G and C != D and C != E and C != F and C != G and D != E and D != F and D != G and E != F and E != G and F != G",
+      "forall x slot(A,x) = x",
+      "forall x forall y slot(x,y) = slot(y,x)",
+      "forall x forall y forall z (slot(x,y) = slot(x,z) implies y = z)",
+      "slot(B,C) = D"
+    ],
+    "hypothesis": "slot(B,B) = A",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "sweep-buffer-7",
+    "axioms": [
+      "forall x merge(A,x) = x",
+      "forall x merge(x,A) = x",
+      "forall x forall y forall z merge(merge(x,y),z) = merge(x,merge(y,z))",
+      "merge(B,B) = C",
+      "merge(C,B) = D",
+      "merge(D,B) = E",
+      "merge(E,B) = F",
+      "merge(F,B) = G",
+      "merge(G,B) = G"
+    ],
+    "hypothesis": "merge(F,B) = F",
+    "expected": "counterexample",
+    "minimum": 7
+  },
+  {
+    "id": "sweep-fixtures-8",
+    "axioms": [
+      "A != B and A != C and A != D and A != E and A != F and A != G and A != H and B != C and B != D and B != E and B != F and B != G and B != H and C != D and C != E and C != F and C != G and C != H and D != E and D != F and D != G and D != H and E != F and E != G and E != H and F != G and F != H and G != H",
+      "forall x slot(A,x) = x",
+      "forall x forall y slot(x,y) = slot(y,x)",
+      "forall x forall y forall z (slot(x,y) = slot(x,z) implies y = z)",
+      "slot(B,C) = D"
+    ],
+    "hypothesis": "slot(B,B) = A",
+    "expected": "counterexample",
+    "minimum": 8
+  },
+  {
+    "id": "sweep-buffer-8",
+    "axioms": [
+      "forall x merge(A,x) = x",
+      "forall x merge(x,A) = x",
+      "forall x forall y forall z merge(merge(x,y),z) = merge(x,merge(y,z))",
+      "merge(B,B) = C",
+      "merge(C,B) = D",
+      "merge(D,B) = E",
+      "merge(E,B) = F",
+      "merge(F,B) = G",
+      "merge(G,B) = H",
+      "merge(H,B) = H"
+    ],
+    "hypothesis": "merge(G,B) = G",
+    "expected": "counterexample",
+    "minimum": 8
+  }
+]

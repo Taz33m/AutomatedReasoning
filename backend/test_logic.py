@@ -178,6 +178,9 @@ class SearchTests(unittest.TestCase):
             "profiles-9",
             "order-9",
             "orbit-9",
+            "alg-modular-interval-return",
+            "alg-modular-ortho-projection",
+            "alg-involutory-products",
         }
         seen = set()
         for group, count in (
@@ -185,6 +188,8 @@ class SearchTests(unittest.TestCase):
             ("pelletier", 30),
             ("held", 16),
             ("transfer", 16),
+            ("algebra", 13),
+            ("sweep", 10),
         ):
             rows = json.loads((root / f"{group}.json").read_text())
             self.assertEqual(len(rows), count)

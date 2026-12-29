@@ -19,7 +19,7 @@ The result is **COUNTEREXAMPLE**. In this two-person world, each person trusts o
 
 Swap the two formulas and the result is **PROVED**. If one person has everyone’s trust, that person supplies a witness for every row.
 
-[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [University benchmark](benchmarks/university) · [Harder problems](benchmarks/university/harder) · [Search limits](#search-and-limits)
+[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [Explore a lattice](#two-failures-in-125-triples) · [University benchmark](benchmarks/university) · [Harder problems](benchmarks/university/harder) · [Search limits](#search-and-limits)
 
 ![The workbench shows both quantifier orders and a checked interpretation of Trusts on two people.](docs/trust.png)
 
@@ -83,16 +83,32 @@ python3 backend/verify_ground.py < ground-proof.json
 
 Expect `Verified ground proof.` The [checker](backend/verify_ground.py) rebuilds the input clauses with the same parser, clause converter and equality rules. It checks each substitution and resolution against earlier lines without running the search. As with a saved model, check that the included formulas are the ones you intended.
 
+## Two failures in 125 triples
+
+Choose **Examples → Lattice distributivity**. Do the usual rules for meet (∧) and join (∨) guarantee that meet distributes over join?
+
+The prover builds two operation tables on five objects. **All nine premises hold.** Only two of the 125 ordered triples break the proposed law. For x = 0, y = 1 and z = 2, the two sides land on different points.
+
+| Join first | Meet first |
+| :--- | :--- |
+| 0 ∧ (1 ∨ 2) = 0 ∧ 4 = **0** | (0 ∧ 1) ∨ (0 ∧ 2) = 3 ∨ 2 = **2** |
+
+![The pentagon lattice with 0 and 2 highlighted and the operation tables showing the calculation](docs/lattice.png)
+
+Change **z** to **1**. Now both sides agree. Select **Next failure** to jump to a triple where they differ. The numbers label objects, and the lines in the diagram define their order. **Save JSON** exports the formulas and complete tables for [verification](#verify-a-counterexample).
+
 ## Benchmark results
 
 | Benchmark | Result |
 | :--- | :--- |
 | [Calgary and Yale](benchmarks/university) | 96/96, with 45 proofs and 51 checked counterexamples |
 | [Four-object and exact-cardinality probes](benchmarks/university#beyond-the-course-score) | 3/3 |
-| [Harder problems](benchmarks/university/harder) | 65/70, including all 30 Pelletier theorems |
+| [Harder problems](benchmarks/university/harder) | 66/70, including all 30 Pelletier theorems and all 16 course variants |
 | [Eight matched pairs](benchmarks/university/harder/transfer.md) | 13/16 on first use of the new solver, 16/16 after follow-up |
+| [Finite algebra](benchmarks/university/harder/algebra.md) | 6/13 on first use of table propagation, 10/13 after follow-up |
+| [Schedules and buffers](benchmarks/university/harder/sweep.md) | 10/10 on first use, with minimum counterexamples of four through eight objects |
 
-The [case-by-case results](benchmarks/university/harder/results.csv) distinguish the first run on fresh cases from subsequent tuning.
+Across 208 benchmark rows, 94 proofs and 107 checked counterexamples agree with their labels. The [seven open cases](benchmarks/university/harder#what-is-still-open) all return **Unknown**. The sets contain related questions. The [case-by-case results](benchmarks/university/harder/results.csv) separate first runs from subsequent tuning.
 
 ## Verify a counterexample
 
@@ -188,6 +204,8 @@ Hybrid can also try [ground resolution](backend/ground_resolution.py). It substi
 
 [Model search](backend/counterexample.py) tries domains of **one through eight objects**. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The table limit is 128 entries including constants. The first search allows 256 pending assignments and 100,000 reads per size. If it runs out of work on a problem without constants or functions, a [second search](backend/relational.py) expands quantifiers over the domain and tries Boolean assignments, with limits of 50,000 formula visits and 100,000 clause visits per size.
 
+On problems with functions, a failed first pass can trigger [table propagation](backend/table_search.py) at the same size. The solver narrows possible values for table entries and nested expressions, revisits affected equations and branches on remaining choices. It skips interchangeable object labels. A model found this way has `model_source: "table_propagation"`. When present, `table_attempts` lists the size, search nodes and outcome for each fallback attempt. Its limits per size are 100,000 expansion units, 200,000 dependency links, 256 internal cells, 400,000 propagation visits and 2,048 search nodes.
+
 The [verifier](backend/verify_model.py) evaluates the original formulas in a separate budget of 100,000 steps. A checked model demonstrates that its size is sufficient. A smaller size may have exceeded a search limit. No finite search failure counts as a proof.
 
 Try requiring four distinct objects. The following command prints a checked counterexample with one object per name. Choose **Examples → Four seats** to see those same four people in a directed cycle.
@@ -206,6 +224,8 @@ python backend/test_benchmarks.py
 python benchmarks/university/run.py
 python benchmarks/university/run.py --probes
 python benchmarks/university/run.py --transfer
+python benchmarks/university/run.py --sweep
+python benchmarks/university/harder/check_orders.py
 cd frontend
 npm ci
 npm run typecheck

@@ -172,7 +172,7 @@ export default function Home() {
     setExample(n)
     setProblem(examples[n])
     active.current = 'axioms.0'
-    void run(examples[n], strategy)
+    void run(examples[n], strategy, examples[n].illustration === 'lattice')
   }
 
   function converse() {
@@ -452,7 +452,11 @@ export default function Home() {
 
           <section className="panel result" aria-label="Result" ref={output}>
             {state.mode === 'done' ? (
-              <ProofPanel proof={state.proof} hint={current?.hint}>
+              <ProofPanel
+                proof={state.proof}
+                hint={current?.hint}
+                latticeProblem={current?.illustration === 'lattice' ? current : undefined}
+              >
                 {current?.illustration === 'dinner' && <Dinner />}
               </ProofPanel>
             ) : (

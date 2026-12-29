@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CircleCheck, Download, Grid2X2, RotateCcw, SquarePen } from 'lucide-react'
 import { type Certificate, type Proof, type Table, saveJSON } from './logic'
+import LatticeExplorer, { type Lattice } from './lattice'
 
 type Evaluation = { axioms: boolean[]; hypothesis: boolean }
 
@@ -97,10 +98,12 @@ export default function Counterexample({
   original,
   proof,
   hint,
+  lattice,
 }: {
   original: Certificate
   proof: Proof
   hint?: string
+  lattice?: Lattice
 }) {
   const [current, setCurrent] = useState(original)
   const [values, setValues] = useState<Evaluation>(() => initialValues(original))
@@ -110,6 +113,9 @@ export default function Counterexample({
   const changed = current !== original
   const broken = values.axioms.findIndex((v) => !v)
   const valid = broken < 0 && !values.hypothesis
+  const description = lattice
+    ? `All ${axioms.length} axioms hold. Distributivity fails for ${lattice.failures.length} of ${model.size ** 3} triples.`
+    : (!changed && hint) || proof.message
 
   async function flip(table: number, index: number) {
     const next = structuredClone(current)
@@ -171,7 +177,7 @@ export default function Counterexample({
         </h3>
         <p>
           {valid
-            ? (!changed && hint) || proof.message
+            ? description
             : broken >= 0
               ? `Axiom ${broken + 1} is false here. This model no longer satisfies the premises.`
               : 'The hypothesis holds in this model. A single example cannot prove it follows.'}
@@ -189,13 +195,17 @@ export default function Counterexample({
             ))}
           </div>
         </div>
-        {model.functions.map((f) =>
-          f.values.map((v, i) => (
-            <code key={f.name + ':' + i}>
-              {f.name}
-              {argumentsAt(i, model.size, f.arity)} = {v}
-            </code>
-          )),
+        {lattice ? (
+          <LatticeExplorer lattice={lattice} />
+        ) : (
+          model.functions.map((f) =>
+            f.values.map((v, i) => (
+              <code key={f.name + ':' + i}>
+                {f.name}
+                {argumentsAt(i, model.size, f.arity)} = {v}
+              </code>
+            )),
+          )
         )}
         {model.predicates.map((table, t) => (
           <Relation

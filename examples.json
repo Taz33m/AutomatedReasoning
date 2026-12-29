@@ -73,6 +73,23 @@
   },
   {
     "axioms": [
+      "forall x forall y meet(x,y) = meet(y,x)",
+      "forall x forall y join(x,y) = join(y,x)",
+      "forall x forall y forall z meet(x,meet(y,z)) = meet(meet(x,y),z)",
+      "forall x forall y forall z join(x,join(y,z)) = join(join(x,y),z)",
+      "forall x meet(x,x) = x",
+      "forall x join(x,x) = x",
+      "forall x forall y meet(x,join(x,y)) = x",
+      "forall x forall y join(x,meet(x,y)) = x",
+      "exists x exists y (meet(x,y) != x and meet(x,y) != y)"
+    ],
+    "description": "Does meet distribute over join in every lattice?",
+    "hypothesis": "forall x forall y forall z meet(x,join(y,z)) = join(meet(x,y),meet(x,z))",
+    "name": "Lattice distributivity",
+    "illustration": "lattice"
+  },
+  {
+    "axioms": [
       "forall x forall y forall z ((R(x, y) and R(y, z)) implies R(x, z))",
       "R(A, B)",
       "R(B, C)"

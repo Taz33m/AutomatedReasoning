@@ -35,12 +35,22 @@ def main():
     suites.add_argument(
         "--transfer", action="store_true", help="Run the 16 matched transfer cases"
     )
+    suites.add_argument(
+        "--algebra", action="store_true", help="Run the 13 algebra questions"
+    )
+    suites.add_argument(
+        "--sweep", action="store_true", help="Run the ten binary table scaling checks"
+    )
     args = p.parse_args()
     groups = {"probes/bounds": 3} if args.probes else SETS
     if args.harder:
         groups = {"harder/scaling": 24, "harder/pelletier": 30, "harder/held": 16}
     if args.transfer:
         groups = {"harder/transfer": 16}
+    if args.algebra:
+        groups = {"harder/algebra": 13}
+    if args.sweep:
+        groups = {"harder/sweep": 10}
     sys.path.insert(0, str(args.checkout.resolve() / "backend"))
     from api import app
     from verify_model import verify_model

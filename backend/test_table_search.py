@@ -117,7 +117,13 @@ class TableTests(unittest.TestCase):
         self.assertIsNone(at_size(premises, "P(h(B,A))", 2))
 
     def test_limits_do_not_supply_a_verdict(self):
-        for name in ("MAX_EXPANSION", "MAX_CELLS", "MAX_VISITS", "MAX_NODES"):
+        for name in (
+            "MAX_EXPANSION",
+            "MAX_CELLS",
+            "MAX_LINKS",
+            "MAX_VISITS",
+            "MAX_NODES",
+        ):
             with (
                 self.subTest(name=name),
                 patch("table_search." + name, 0),

@@ -426,3 +426,62 @@ dialog .panel-header { position: sticky; top: 0; background: white; padding-righ
   .proof-actions svg { display: none; }
   .proof-actions .quiet { padding-inline: 5px; }
 }
+
+.lattice { --left: #106847; --right: #97400e; display: grid; gap: 14px; margin-bottom: 6px; }
+.calculation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  background: #fafafa;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.lattice .lhs { --side: var(--left); }
+.lattice .rhs { --side: var(--right); }
+.agrees output span, .agrees .hasse .lhs { --side: var(--ink); }
+.hasse { width: 204px; max-width: 100%; }
+.hasse line { stroke: #88888e; }
+.hasse circle { fill: white; stroke: #88888e; stroke-width: 1.5; }
+.hasse text { font: 550 15px var(--mono); }
+.hasse :is(.lhs, .rhs) circle { fill: var(--side); stroke: var(--side); }
+.hasse :is(.lhs, .rhs) text { fill: white; }
+.terms { flex: 1 1 242px; display: grid; gap: 12px; }
+.variables { display: flex; gap: 8px; }
+.variables label { flex: 1; }
+.variables span {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 10px;
+  color: var(--secondary);
+  font: 13px var(--mono);
+  pointer-events: none;
+}
+.variables select {
+  display: block;
+  font-family: var(--mono);
+  text-align: center;
+  padding: 10px 22px;
+  background: white;
+}
+.variables .select svg { right: 8px; top: calc(50% - 7px); }
+.terms strong { font-weight: 600; color: var(--side); }
+.terms code { display: block; margin-top: 2px; }
+.terms output { font: 600 18px var(--mono); }
+.terms output span { color: var(--side); }
+.terms button { width: auto; padding: 0 10px; border: 1px solid var(--line); background: white; color: var(--ink); }
+.calculation p { flex-basis: 100%; }
+.operations {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.operations th { padding-block: 6px; }
+.operations th:first-child { width: 52px; }
+.operations td:is(.lhs, .rhs, .both) { background: var(--side, var(--ink)); color: white; font-weight: 600; }
+@media (max-width: 600px), (pointer: coarse) {
+  .variables select { min-height: 44px; }
+}
