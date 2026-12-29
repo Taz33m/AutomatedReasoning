@@ -53,6 +53,7 @@ class GroundSearch:
         self.limit = limit
         self.deadline = monotonic() + seconds
         self.atoms = {}
+        self.assignment = None
         self.clauses = []
         self.origins = []
         self.seen = {}
@@ -188,6 +189,22 @@ class GroundSearch:
                     i, {variables[0]: [t for t in functions if t.depth == 2]}
                 )
 
+        # A witness f(a) may be equal to any named value. Carry the
+        # equality through its predicate position in both directions.
+        for atom in list(self.atoms):
+            if atom.predicate == "=":
+                continue
+            for pos, term in enumerate(atom.terms):
+                if term.depth != 2:
+                    continue
+                index = rules.get(substitution_label(atom.predicate, pos))
+                if index is None:
+                    continue
+                fixed = {f"u{j}": t for j, t in enumerate(atom.terms) if j != pos}
+                for name in names:
+                    self.instantiate(index, dict(fixed, x=term, y=name))
+                    self.instantiate(index, dict(fixed, x=name, y=term))
+
         # Two applications that differ at just one argument give a useful
         # instance of the corresponding substitution rule.
         positions = defaultdict(list)
@@ -272,6 +289,7 @@ class GroundSearch:
                 if len(forced) != before:
                     continue
                 if shortest is None:
+                    self.assignment = known
                     return None
                 # Find a refutation under each value of one unresolved atom.
                 left = self.search(known | {-pivot}, depth + 1)
@@ -354,13 +372,16 @@ class GroundSearch:
         return None if root is None else self.proof(root)
 
 
-def try_ground(axioms, hypothesis, limit, attempts):
+def try_ground(axioms, hypothesis, limit, attempts, *, on_candidate=None):
     """Append one bounded attempt. A satisfying assignment has no FOL verdict."""
     search = GroundSearch(inputs(axioms, hypothesis), limit)
     steps = None
     try:
         steps = search.run()
         reason = "exhausted"
+        if search.assignment is not None and on_candidate is not None:
+            facts = [a for a, code in search.atoms.items() if code in search.assignment]
+            on_candidate(constants(search.seeds), facts)
         if steps and not verify_ground(
             axioms, hypothesis, [s.as_dict() for s in steps]
         ):

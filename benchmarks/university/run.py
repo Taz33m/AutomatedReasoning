@@ -11,6 +11,9 @@ from time import perf_counter
 HERE = Path(__file__).resolve().parent
 SETS = {"development": 32, "holdout": 27, "yale": 4, "challenge": 10, "final": 23}
 
+# Theorem and counterexample IDs in the order explained in harder/transfer.md.
+PAIRS = ((13, 10), (7, 16), (14, 5), (11, 15), (4, 9), (1, 6), (3, 8), (12, 2))
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -91,6 +94,7 @@ def main():
                     "reason": result.get("reason", result.get("error", "")),
                     "clauses": result.get("statistics", {}).get("clauses_generated"),
                     "model_search": result.get("model_search"),
+                    "model_source": result.get("model_source"),
                     "size": size,
                     "ms": ms,
                     "match": matches,
@@ -112,6 +116,12 @@ def main():
                 f"{matches}/{len(selected)}",
                 dict(Counter(r["actual"] for r in selected)),
             )
+        if args.transfer:
+            scored = {row["id"]: row["match"] for row in rows}
+            complete = sum(
+                all(scored[f"transfer-{key:02d}"] for key in pair) for pair in PAIRS
+            )
+            print(f"Complete pairs {complete}/{len(PAIRS)}")
     return int(not all(r["match"] for r in rows))
 
 

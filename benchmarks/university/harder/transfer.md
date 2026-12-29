@@ -4,6 +4,18 @@ The 16 cases in `transfer.json` form eight matched pairs. Two pairs test variant
 
 The SHA-256 of the sealed JSON is `e3e2a8cddaf6eea49e03b54174ab34b894b718a2d86eceb3ce9964b92e943aca`.
 
+## Results
+
+| Solver | Correct | Complete pairs |
+| :--- | ---: | ---: |
+| [Before dinner](https://github.com/Taz33m/AutomatedReasoning/tree/a118741) | 10/16 | 4/8 |
+| [First ground solver](https://github.com/Taz33m/AutomatedReasoning/tree/a6eb906) | 13/16 | 6/8 |
+| After examining the misses | 16/16 | 8/8 |
+
+The first ground solver added proofs for 07, 13 and 14. Cases 04, 09 and 16 remained unknown. Extending substitution to witness terms in predicates settled 04. Checking models suggested by ground search settled 09 and 16. Only the middle row measures the new solver on first exposure. These are constructed variants. [Results by case](results.csv) include proof lengths and model sizes.
+
+Run `python benchmarks/university/run.py --transfer` with the backend dependencies installed. The [reproduction instructions](README.md#how-to-reproduce) explain how to compare revisions.
+
 ## Independent checks
 
 All sixteen predictions matched the repository's independent first-order oracle with Z3 5.5.0 and a 5,000 ms limit per case. Additional oracle checks found models for every premise set and for every negated hypothesis in isolation. The grammar and clause converter accepted all cases. The longest formula has 71 tokens and the largest input has seven premises. The target solver was never run during preparation.

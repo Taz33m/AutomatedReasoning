@@ -120,6 +120,25 @@ class SearchTests(unittest.TestCase):
                 Clause(remaining).substitute(step.substitutions), step.clause
             )
 
+    def check_decision(self, row, result):
+        self.assertEqual(result["status"], row["expected"])
+        if result["strategy"] == "ground_resolution":
+            self.assertTrue(result["proved"])
+            self.assertTrue(
+                verify_ground(
+                    row["axioms"],
+                    row["hypothesis"],
+                    [step.as_dict() for step in result["steps"]],
+                )
+            )
+        elif result["proved"]:
+            self.check_replay(result["steps"])
+        else:
+            model = result["counterexample"]["model"]
+            self.assertTrue(verify_model(row["axioms"], row["hypothesis"], model))
+            if "minimum" in row:
+                self.assertEqual(model["size"], row["minimum"])
+
     def test_university_benchmark(self):
         root = Path(__file__).resolve().parents[1] / "benchmarks/university"
         for group, count in [
@@ -134,23 +153,7 @@ class SearchTests(unittest.TestCase):
             for row in rows:
                 with self.subTest(exercise=row["id"]):
                     result = decide(row["axioms"], row["hypothesis"])
-                    self.assertEqual(result["status"], row["expected"])
-                    if result["strategy"] == "ground_resolution":
-                        self.assertTrue(result["proved"])
-                        self.assertTrue(
-                            verify_ground(
-                                row["axioms"],
-                                row["hypothesis"],
-                                [step.as_dict() for step in result["steps"]],
-                            )
-                        )
-                    elif result["proved"]:
-                        self.check_replay(result["steps"])
-                    else:
-                        model = result["counterexample"]["model"]
-                        self.assertTrue(
-                            verify_model(row["axioms"], row["hypothesis"], model)
-                        )
+                    self.check_decision(row, result)
 
     def test_exact_cardinality_probes(self):
         root = Path(__file__).resolve().parents[1] / "benchmarks/university/probes"
@@ -176,10 +179,6 @@ class SearchTests(unittest.TestCase):
             "order-9",
             "orbit-9",
             "lattice-distribution",
-            "transfer-04",
-            "transfer-09",
-            "transfer-16",
-            "seating-orientation",
         }
         seen = set()
         for group, count in (
@@ -200,25 +199,7 @@ class SearchTests(unittest.TestCase):
                         self.assertFalse(result["proved"])
                         self.assertNotIn("counterexample", result)
                         continue
-                    self.assertEqual(result["status"], row["expected"])
-                    if result["strategy"] == "ground_resolution":
-                        self.assertTrue(result["proved"])
-                        self.assertTrue(
-                            verify_ground(
-                                row["axioms"],
-                                row["hypothesis"],
-                                [step.as_dict() for step in result["steps"]],
-                            )
-                        )
-                    elif result["proved"]:
-                        self.check_replay(result["steps"])
-                    else:
-                        model = result["counterexample"]["model"]
-                        self.assertTrue(
-                            verify_model(row["axioms"], row["hypothesis"], model)
-                        )
-                        if "minimum" in row:
-                            self.assertEqual(model["size"], row["minimum"])
+                    self.check_decision(row, result)
         self.assertTrue(open_cases <= seen)
 
     def test_quantified_equivalence_shares_its_witness(self):

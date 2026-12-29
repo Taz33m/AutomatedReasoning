@@ -534,7 +534,14 @@ class InferenceEngine:
 class HybridProver:
     """Try other strategies when a budget interrupts the search."""
 
-    def prove(self, axioms, hypothesis, timeout_per_strategy=MAX_ITERATIONS):
+    def prove(
+        self,
+        axioms,
+        hypothesis,
+        timeout_per_strategy=MAX_ITERATIONS,
+        *,
+        on_candidate=None,
+    ):
         attempts = []
         for strategy in STRATEGIES:
             engine = InferenceEngine(strategy)
@@ -560,7 +567,13 @@ class HybridProver:
         if engine.status != "proved" and engine.generated:
             from ground_resolution import try_ground
 
-            result = try_ground(axioms, hypothesis, timeout_per_strategy, attempts)
+            result = try_ground(
+                axioms,
+                hypothesis,
+                timeout_per_strategy,
+                attempts,
+                on_candidate=on_candidate,
+            )
             if result is not None:
                 return result
         return {**engine.result(), "attempts": attempts}

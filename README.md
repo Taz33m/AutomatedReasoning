@@ -62,20 +62,35 @@ python3 backend/check.py \
 
 The two people missing from the lists can be different. With only two people, the person without one role would have to lack both. The old two-object search returned **Unknown**. The workbench now finds the three-person counterexample. Switch `Host(2)` to false. All three premises stay true and the conclusion turns true in this model.
 
-### What changes with a fifth person?
+## What changes when a sixth guest arrives?
 
 Choose **Examples → Dinner for five**. Can five guests avoid having three mutual friends or three mutual strangers? Each true cell means one guest knows another. The friendships form a ring. No three guests form a triangle, and the same holds for the strangers.
 
 1. Switch `Edge(0, 1)` to true. The symmetry axiom fails because the change only goes one way.
 2. Switch `Edge(1, 0)` to true. All premises hold again. Guests 0, 1 and 4 now form a triangle, so the edited model no longer refutes the goal.
 
-With six guests, a triangle of friends or strangers is inevitable. The prover still returns **Unknown** on that version. See the [argument and source](benchmarks/university/harder/held.md#graphs).
+Choose **Try Dinner for six**. The goal stays the same. The last premise now requires six distinct guests. The result changes from a counterexample to a **215-step proof**.
+
+![Dinner for six with the proof open and guests 0, 3 and 5 highlighted as mutual friends](docs/dinner.png)
+
+Try to break the highlighted triangle by selecting an outer guest. A different trio always takes its place. The picture keeps the first five guests in a ring. The [proof](benchmarks/university/harder#how-the-dinner-proof-works) covers every arrangement, including groups larger than six.
+
+Choose **Final step** and follow the two parent links to see which claims contradict each other. Choose **Save proof** to replay the derivation locally with just Python.
+
+```sh
+python3 backend/verify_ground.py < ground-proof.json
+```
+
+Expect `Verified ground proof.` The [checker](backend/verify_ground.py) rebuilds the input clauses with the same parser, clause converter and equality rules. It checks each substitution and resolution against earlier lines without running the search. As with a saved model, check that the included formulas are the ones you intended.
+
+## Benchmark results
 
 | Benchmark | Result |
 | :--- | :--- |
 | [Calgary and Yale](benchmarks/university) | 96/96, with 45 proofs and 51 checked counterexamples |
 | [Four-object and exact-cardinality probes](benchmarks/university#beyond-the-course-score) | 3/3 |
-| [Harder problems](benchmarks/university/harder) | 60/70, including 29 of 30 Pelletier theorems |
+| [Harder problems](benchmarks/university/harder) | 65/70, including all 30 Pelletier theorems |
+| [Eight matched pairs](benchmarks/university/harder/transfer.md) | 13/16 on first use of the new solver, 16/16 after follow-up |
 
 The [case-by-case results](benchmarks/university/harder/results.csv) distinguish the first run on fresh cases from subsequent tuning.
 
@@ -90,7 +105,7 @@ python3 backend/check.py --axiom 'P implies Q' --axiom 'Q' --goal 'P' --certific
 
 Expect `Verified counterexample.` To recheck a saved file, use `python3 backend/verify_model.py < counterexample.json`. The [checker](backend/verify_model.py) shares the grammar but evaluates the original formulas directly. It never calls resolution, clause conversion or model search. Compare the included formulas with the question you intended to ask.
 
-The checker exits 0 only on success. The ordinary `check.py` command exits 0 for a completed decision, 1 for unknown and 2 for invalid input. With `--certificate`, only a verified counterexample produces output on stdout and exits 0.
+The checker exits 0 only on success. The ordinary `check.py` command exits 0 for a completed decision, 1 for unknown and 2 for invalid input. With `--certificate`, only a verified counterexample produces output on stdout and exits 0. With `--ground-proof`, only a proof from the ground resolution strategy produces a JSON certificate and exits 0.
 
 ## Run the workbench
 
@@ -157,6 +172,8 @@ curl -s http://127.0.0.1:5000/api/prove \
 
 Set `counterexamples: true` to enable the same model search as the workbench. A checked result has `status: "counterexample"`, a `resolution_reason` and a `counterexample` object containing `axioms`, `hypothesis` and `model`. Send that object to `POST /api/evaluate` to get a Boolean per axiom and one for the hypothesis. Invalid or over-budget interpretations return HTTP 400. The model uses zero-based object IDs and complete row-major tables with the last argument varying fastest. Equality compares object IDs directly. A counterexample found before resolution has `resolution_reason: "not_run"`, zero generated clauses and no proof steps.
 
+On a `ground_resolution` proof, combine the `axioms` and `hypothesis` from `ground_proof` with the top-level `steps` to reproduce the saved certificate. An `instance` step substitutes a ground term for every variable of its single parent. A verified counterexample recovered from a ground assignment has `model_source: "ground_assignment"`.
+
 `POST /api/parse` takes `{"statement":"P implies Q"}` and returns clauses in conjunctive normal form. `GET /api/examples` lists the examples. `GET /api/health` checks the server.
 
 ## Search and limits
@@ -165,7 +182,9 @@ The [parser](backend/logic_parser.py) standardizes bound variables and introduce
 
 Proof steps marked `identity` use reflexivity, symmetry, transitivity or substitution in a predicate or function. For a goal `A iff B`, optionally preceded by universal quantifiers, the internal symbol `$case` selects the possibility that A holds and B fails. Its negation selects the reverse. A successful proof rules out both possibilities.
 
-This educational prover has bounded search and no arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
+This educational prover has bounded search and no arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each of the five selectable resolution strategies has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
+
+Hybrid can also try [ground resolution](backend/ground_resolution.py). It substitutes specific terms into universal clauses and searches for a contradiction. This stage gets one second, up to `max_iterations` search nodes, 32 starting names and 20,000 instantiation attempts. A proof must pass replay within 8,192 steps. Satisfying the selected instances alone leaves the question open. With counterexamples enabled, an assignment can suggest a model, which must pass the original formula checks.
 
 [Model search](backend/counterexample.py) tries domains of **one through eight objects**. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The table limit is 128 entries including constants. The first search allows 256 pending assignments and 100,000 reads per size. If it runs out of work on a problem without constants or functions, a [second search](backend/relational.py) expands quantifiers over the domain and tries Boolean assignments, with limits of 50,000 formula visits and 100,000 clause visits per size.
 
@@ -186,6 +205,7 @@ python -m unittest discover -s backend -v
 python backend/test_benchmarks.py
 python benchmarks/university/run.py
 python benchmarks/university/run.py --probes
+python benchmarks/university/run.py --transfer
 cd frontend
 npm ci
 npm run typecheck

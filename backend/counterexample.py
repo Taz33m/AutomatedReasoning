@@ -140,6 +140,54 @@ class Search:
         return model
 
 
+def fits_table(size, arities, constants):
+    return len(constants) + sum(size**n for n in arities.values()) <= MAX_ENTRIES
+
+
+def ground_candidate(axioms, hypothesis, names, facts):
+    """Try a finite interpretation of the positive facts in a ground assignment.
+
+    The instances can omit constraints. Even the chosen equality classes may
+    be incomplete. Only evaluation of the original input can accept a model.
+    """
+    parent = {}
+
+    def root(t):
+        while t in parent:
+            parent[t] = parent.get(parent[t], parent[t])
+            t = parent[t]
+        return t
+
+    for atom in facts:
+        if atom.predicate == "=":
+            x, y = map(root, atom.terms)
+            if x != y:
+                parent[x] = y
+
+    labels = {}
+    for term in names:
+        labels.setdefault(root(term), len(labels))
+    size = len(labels)
+    _, arities, constants = parse_problem(axioms, hypothesis)
+    if size not in DOMAIN_SIZES or not fits_table(size, arities, constants):
+        return None
+    search = Search([], size)
+
+    def value(term):
+        label = labels.get(root(term), 0)
+        search.cells[term.type, term.name, tuple(map(value, term.args))] = label
+        return label
+
+    for term in names:
+        value(term)
+    for atom in facts:
+        point = tuple(map(value, atom.terms))
+        if atom.predicate != "=":
+            search.cells["pred", atom.predicate, point] = True
+    model = search.export(arities, constants)
+    return model if verify_model(axioms, hypothesis, model) else None
+
+
 def find_counterexample(axioms, hypothesis):
     try:
         formulas, arities, constants = parse_problem(axioms, hypothesis)
@@ -152,7 +200,7 @@ def find_counterexample(axioms, hypothesis):
         pure_relations = not constants and all(name[0].isupper() for name in arities)
         limited = False
         for size in DOMAIN_SIZES:
-            if len(constants) + sum(size**n for n in arities.values()) > MAX_ENTRIES:
+            if not fits_table(size, arities, constants):
                 return None, "table_limit"
             search = Search(clauses, size)
             try:
@@ -221,7 +269,21 @@ def decide(
                 checked,
             )
     if engine is None:
-        result = HybridProver().prove(axioms, hypothesis, limit)
+
+        def check_assignment(names, facts):
+            nonlocal checked
+            model = ground_candidate(axioms, hypothesis, names, facts)
+            if model is not None:
+                checked = model, "verified"
+
+        result = HybridProver().prove(
+            axioms,
+            hypothesis,
+            limit,
+            on_candidate=check_assignment if checked is not None else None,
+        )
+        if checked is not None and checked[0] is not None:
+            result["model_source"] = "ground_assignment"
     else:
         engine.max_iterations = limit
         engine.prove(axioms, hypothesis)

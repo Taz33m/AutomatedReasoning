@@ -17,7 +17,7 @@ Each row in the JSON files asks one entailment question. All runs use the defaul
 | [After the freeze](final.json) | 21/23 | 23/23 | 9 | 14 |
 | **Total** | **71/96** | **96/96** | **45** | **51** |
 
-The [harder benchmark](harder) reports 70 further checks separately.
+The [harder benchmark](harder) reports 70 further checks and a separate [16-case transfer test](harder/transfer.md).
 
 The baseline rejected 24 inputs containing equality and returned unknown on `invalid-08`. Every decisive answer agreed with the expected result.
 
