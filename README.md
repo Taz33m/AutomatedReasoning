@@ -19,7 +19,7 @@ The result is **COUNTEREXAMPLE**. In this two-person world, each person trusts o
 
 Swap the two formulas and the result is **PROVED**. If one person has everyone’s trust, that person supplies a witness for every row.
 
-[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [Explore a lattice](#two-failures-in-125-triples) · [University benchmark](benchmarks/university) · [Harder problems](benchmarks/university/harder) · [Search limits](#search-and-limits)
+[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [Trace a cycle](#nine-steps-home) · [Explore a lattice](#two-failures-in-125-triples) · [University benchmark](benchmarks/university) · [Harder problems](benchmarks/university/harder) · [Search limits](#search-and-limits)
 
 ![The workbench shows both quantifier orders and a checked interpretation of Trusts on two people.](docs/trust.png)
 
@@ -97,18 +97,29 @@ The prover builds two operation tables on five objects. **All nine premises hold
 
 Change **z** to **1**. Now both sides agree. Select **Next failure** to jump to a triple where they differ. The numbers label objects, and the lines in the diagram define their order. **Save JSON** exports the formulas and complete tables for [verification](#verify-a-counterexample).
 
+## Nine steps home
+
+If nine applications of a function take you back to A, must three do the same?
+
+Choose **Examples → Nine steps home**. Select **Hypothesis · 3 steps**, then **Axiom · 9 steps**. The marker visits eight other objects before returning to A. The row beneath the diagram shows the actual function in the counterexample.
+
+![A nine-object cycle with step 3 selected and the corresponding function entry highlighted](docs/orbit.png)
+
+Why nine objects? The first return time must divide nine. A return after one or three steps would make the hypothesis true. Choose **Check converse** to see the proof in the other direction.
+
 ## Benchmark results
 
 | Benchmark | Result |
 | :--- | :--- |
 | [Calgary and Yale](benchmarks/university) | 96/96, with 45 proofs and 51 checked counterexamples |
 | [Four-object and exact-cardinality probes](benchmarks/university#beyond-the-course-score) | 3/3 |
-| [Harder problems](benchmarks/university/harder) | 66/70, including all 30 Pelletier theorems and all 16 course variants |
+| [Harder problems](benchmarks/university/harder) | 70/70, including all 24 minimum-size checks, 30 Pelletier theorems and 16 course variants |
 | [Eight matched pairs](benchmarks/university/harder/transfer.md) | 13/16 on first use of the new solver, 16/16 after follow-up |
-| [Finite algebra](benchmarks/university/harder/algebra.md) | 6/13 on first use of table propagation, 10/13 after follow-up |
+| [Finite algebra](benchmarks/university/harder/algebra.md) | 6/13 on first use of table propagation, 13/13 with equality reasoning |
 | [Schedules and buffers](benchmarks/university/harder/sweep.md) | 10/10 on first use, with minimum counterexamples of four through eight objects |
+| [Equality controls](benchmarks/university/harder/identities.md) | 7/8 on first use, 8/8 after extending the search to nested terms |
 
-Across 208 benchmark rows, 94 proofs and 107 checked counterexamples agree with their labels. The [seven open cases](benchmarks/university/harder#what-is-still-open) all return **Unknown**. The sets contain related questions. The [case-by-case results](benchmarks/university/harder/results.csv) separate first runs from subsequent tuning.
+All **216 benchmark rows** match their labels, with 101 proofs and 115 verified counterexamples. Cases share premises and some informed development. The [score history](benchmarks/university/harder) separates first attempts from later runs. The solver can still return **Unknown** on new problems.
 
 ## Verify a counterexample
 
@@ -169,6 +180,12 @@ python3 backend/check.py --axiom 'Ada = Editor' --axiom 'Signed(Ada)' --goal 'Si
 
 Expand **Equality rule** to see why `Signed(Ada)` transfers to `Signed(Editor)`. Change the first axiom to `Ada != Editor` and run it again. The counterexample assigns the names to different people and only Ada signs.
 
+### Why does the order of multiplication disappear?
+
+Choose **Examples → Self-inverse products**. The assumptions say multiplication is associative, has an identity and satisfies `mul(x,x) = Unit` for every x. Reversing the two factors gives an inverse of their product. The product is also its own inverse, so the two orders agree.
+
+Select **Final step** and follow its parents, or **Save proof** to replay the 87 steps with `python3 backend/verify_ground.py < ground-proof.json`. The [equality search](backend/equations.py) records how each pair of terms became equal. The checker requires ordinary substitutions and resolutions for every inference.
+
 ## Write formulas
 
 - Use uppercase names for predicates and constants, as in `Knows(Ada, Bob)`. Use lowercase for variables and functions, as in `Knows(x, mentor(x))`. Keep the number of arguments to each predicate or function fixed.
@@ -202,7 +219,7 @@ This educational prover has bounded search and no arithmetic. It can miss valid 
 
 Hybrid can also try [ground resolution](backend/ground_resolution.py). It substitutes specific terms into universal clauses and searches for a contradiction. This stage gets one second, up to `max_iterations` search nodes, 32 starting names and 20,000 instantiation attempts. A proof must pass replay within 8,192 steps. Satisfying the selected instances alone leaves the question open. With counterexamples enabled, an assignment can suggest a model, which must pass the original formula checks.
 
-[Model search](backend/counterexample.py) tries domains of **one through eight objects**. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. The table limit is 128 entries including constants. The first search allows 256 pending assignments and 100,000 reads per size. If it runs out of work on a problem without constants or functions, a [second search](backend/relational.py) expands quantifiers over the domain and tries Boolean assignments, with limits of 50,000 formula visits and 100,000 clause visits per size.
+[Model search](backend/counterexample.py) tries domains of **one through ten objects**. For formulas with equality it runs before resolution. Otherwise it runs after an inconclusive proof attempt. Ground facts about a group of names are checked together so that a bad assignment can be rejected before introducing more names. The table limit is 128 entries including constants. The first search allows 256 pending assignments and 100,000 reads per size. If it runs out of work on a problem without constants or functions, a [second search](backend/relational.py) expands quantifiers over the domain and tries Boolean assignments, with limits of 50,000 formula visits and 100,000 clause visits per size.
 
 On problems with functions, a failed first pass can trigger [table propagation](backend/table_search.py) at the same size. The solver narrows possible values for table entries and nested expressions, revisits affected equations and branches on remaining choices. It skips interchangeable object labels. A model found this way has `model_source: "table_propagation"`. When present, `table_attempts` lists the size, search nodes and outcome for each fallback attempt. Its limits per size are 100,000 expansion units, 200,000 dependency links, 256 internal cells, 400,000 propagation visits and 2,048 search nodes.
 
@@ -221,10 +238,7 @@ With the virtual environment active, run these commands from the repository root
 ```sh
 python -m unittest discover -s backend -v
 python backend/test_benchmarks.py
-python benchmarks/university/run.py
-python benchmarks/university/run.py --probes
-python benchmarks/university/run.py --transfer
-python benchmarks/university/run.py --sweep
+python benchmarks/university/run.py --all
 python benchmarks/university/harder/check_orders.py
 cd frontend
 npm ci

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { type Problem, type Proof, type Step, methodName, saveJSON } from './logic'
 import { readLattice } from './lattice'
+import { readOrbit } from './orbit'
 
 function bindings(map: Record<string, string>) {
   return Object.entries(map)
@@ -202,23 +203,25 @@ function Derivation({ proof }: { proof: Proof }) {
 
 export default function ProofPanel({
   proof,
-  hint,
-  latticeProblem,
+  example,
   children,
 }: {
   proof: Proof
-  hint?: string
-  latticeProblem?: Problem
+  example: (Problem & { hint?: string; illustration?: string }) | null
   children?: ReactNode
 }) {
   const [text, setText] = useState(false)
   const [copy, setCopy] = useState<'Copy' | 'Copied' | 'Select text to copy'>('Copy')
   if (proof.counterexample || proof.status === 'counterexample') {
-    const lattice = latticeProblem && readLattice(latticeProblem, proof.counterexample)
+    const lattice =
+      example?.illustration === 'lattice' ? readLattice(example, proof.counterexample) : undefined
+    const orbit =
+      example?.illustration === 'orbit' ? readOrbit(example, proof.counterexample) : undefined
     if (
       !proof.counterexample ||
       proof.status !== 'counterexample' ||
-      (latticeProblem && !lattice)
+      (example?.illustration === 'lattice' && !lattice) ||
+      (example?.illustration === 'orbit' && !orbit)
     ) {
       return (
         <div className="placeholder" role="alert">
@@ -228,7 +231,13 @@ export default function ProofPanel({
       )
     }
     return (
-      <Counterexample original={proof.counterexample} proof={proof} hint={hint} lattice={lattice} />
+      <Counterexample
+        original={proof.counterexample}
+        proof={proof}
+        hint={example?.hint}
+        lattice={lattice}
+        orbit={orbit}
+      />
     )
   }
   const conflict = proof.reason === 'inconsistent_axioms'

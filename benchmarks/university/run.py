@@ -11,6 +11,16 @@ from time import perf_counter
 HERE = Path(__file__).resolve().parent
 SETS = {"development": 32, "holdout": 27, "yale": 4, "challenge": 10, "final": 23}
 
+SUITES = {
+    "course": SETS,
+    "probes": {"probes/bounds": 3},
+    "harder": {"harder/scaling": 24, "harder/pelletier": 30, "harder/held": 16},
+    "transfer": {"harder/transfer": 16},
+    "algebra": {"harder/algebra": 13},
+    "sweep": {"harder/sweep": 10},
+    "identities": {"harder/identities": 8},
+}
+
 # Theorem and counterexample IDs in the order explained in harder/transfer.md.
 PAIRS = ((13, 10), (7, 16), (14, 5), (11, 15), (4, 9), (1, 6), (3, 8), (12, 2))
 
@@ -22,35 +32,25 @@ def main():
         "--csv", action="store_true", help="Write per-case results to stdout"
     )
     suites = p.add_mutually_exclusive_group()
-    suites.add_argument(
-        "--harder",
-        action="store_true",
-        help="Score the scaling, Pelletier and held-out blocks, including open cases",
-    )
-    suites.add_argument(
-        "--probes",
-        action="store_true",
-        help="Run the separate search-limit probes only",
-    )
-    suites.add_argument(
-        "--transfer", action="store_true", help="Run the 16 matched transfer cases"
-    )
-    suites.add_argument(
-        "--algebra", action="store_true", help="Run the 13 algebra questions"
-    )
-    suites.add_argument(
-        "--sweep", action="store_true", help="Run the ten binary table scaling checks"
-    )
+    for name, help_text in [
+        ("all", "Run all suites in order"),
+        ("harder", "Score the scaling, Pelletier and held-out blocks"),
+        ("probes", "Run the separate search-limit probes"),
+        ("transfer", "Run the 16 matched transfer cases"),
+        ("algebra", "Run the 13 algebra questions"),
+        ("sweep", "Run the ten binary table scaling checks"),
+        ("identities", "Test four matched pairs of equations"),
+    ]:
+        suites.add_argument(
+            "--" + name, dest="suite", action="store_const", const=name, help=help_text
+        )
+    p.set_defaults(suite="course")
     args = p.parse_args()
-    groups = {"probes/bounds": 3} if args.probes else SETS
-    if args.harder:
-        groups = {"harder/scaling": 24, "harder/pelletier": 30, "harder/held": 16}
-    if args.transfer:
-        groups = {"harder/transfer": 16}
-    if args.algebra:
-        groups = {"harder/algebra": 13}
-    if args.sweep:
-        groups = {"harder/sweep": 10}
+    groups = (
+        {key: count for suite in SUITES.values() for key, count in suite.items()}
+        if args.suite == "all"
+        else SUITES[args.suite]
+    )
     sys.path.insert(0, str(args.checkout.resolve() / "backend"))
     from api import app
     from verify_model import verify_model
@@ -126,7 +126,7 @@ def main():
                 f"{matches}/{len(selected)}",
                 dict(Counter(r["actual"] for r in selected)),
             )
-        if args.transfer:
+        if args.suite == "transfer":
             scored = {row["id"]: row["match"] for row in rows}
             complete = sum(
                 all(scored[f"transfer-{key:02d}"] for key in pair) for pair in PAIRS

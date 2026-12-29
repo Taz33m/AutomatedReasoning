@@ -59,10 +59,12 @@ class Search:
             raise SearchLimit
         if kind == "var":
             return env[name]
-        point = tuple(self.read(a.type, a.name, a.args, env) for a in args)
+        # Avoid a generator allocation for each nested term and skip
+        # building a table key altogether for equality.
+        point = [self.read(a.type, a.name, a.args, env) for a in args]
         if name == "=":
             return point[0] == point[1]
-        return self.cells[kind, name, point]
+        return self.cells[kind, name, tuple(point)]
 
     def instances(self, start, offset):
         for index in range(start, len(self.clauses)):

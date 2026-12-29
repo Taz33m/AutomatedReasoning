@@ -1,16 +1,33 @@
 # Harder logic benchmarks
 
-[Results by case](results.csv) · [Reproduce the runs](#how-to-reproduce) · [Seven open cases](#what-is-still-open)
+[Results by case](results.csv) · [Reproduce the runs](#how-to-reproduce) · [Search limits](#what-can-still-fail)
 
-| Block | [Before table search](https://github.com/Taz33m/AutomatedReasoning/tree/21c778f) | [First table solver](https://github.com/Taz33m/AutomatedReasoning/tree/5c92f81) | Current |
+| Block | [Before equality search](https://github.com/Taz33m/AutomatedReasoning/tree/59a6f77) | [First equality solver](https://github.com/Taz33m/AutomatedReasoning/tree/7b140c5) | Current |
 | :--- | ---: | ---: | ---: |
-| [Scaling](scaling.json) | 20/24 | 20/24 | 20/24 |
+| [Scaling](scaling.json) | 20/24 | 24/24 | 24/24 |
 | [Pelletier 18–47](pelletier.md) | 30/30 | 30/30 | 30/30 |
-| [Course variants](held.md) | 15/16 | 16/16 | 16/16 |
-| **Original harder suite** | **65/70** | **66/70** | **66/70** |
+| [Course variants](held.md) | 16/16 | 16/16 | 16/16 |
+| **Original harder suite** | **66/70** | **70/70** | **70/70** |
 | [Dinner transfer](transfer.md) | 16/16 | 16/16 | 16/16 |
-| [Finite algebra](algebra.md) | 1/13 | **6/13** | 10/13 |
-| [Schedules and buffers](sweep.md) | 4/10 | **10/10** | 10/10 |
+| [Finite algebra](algebra.md) | 10/13 | 13/13 | 13/13 |
+| [Schedules and buffers](sweep.md) | 10/10 | 10/10 | 10/10 |
+| [Equality controls](identities.md) | 4/8 | **7/8** | 8/8 |
+
+These 117 rows, the [96 university questions](../README.md) and the [three probes](../probes/bounds.json) comprise the 216-row regression suite. The table shows the score for each revision on the same questions. A blank in the historical CSV means the case was unmeasured for that revision.
+
+## The seven previous misses
+
+The first four needed a larger model. Each of `names-9`, `profiles-9`, `order-9` and `orbit-9` now has a checked nine-object witness. The solver groups ground facts by the last name they introduce, so an impossible assignment to earlier names can fail before the next name is chosen. [Tests](../../../backend/test_counterexample.py) also cover ten objects, including aliases, functional cycles and transitive orders.
+
+The three remaining questions needed proofs. The [equality search](../../../backend/equations.py) groups terms known to be equal and records a reason whenever it merges two groups. If a required inequality joins terms in the same group, it traces the path between them. Each replacement inside a function is justified one argument at a time. The ordinary ground resolver reconstructs a contradiction and the [replay checker](../../../backend/verify_ground.py) verifies the resulting steps.
+
+| Algebra question | Replayable proof | What the proof uses |
+| :--- | ---: | :--- |
+| Modular interval return | 80 steps | Order assumptions, absorption and the modular identity |
+| Modular orthogonal projection | 26 steps | The modular identity applied to a complement |
+| Involutory products | 87 steps | Associativity, identity and the law that every element is its own inverse |
+
+See the [derivations and controls](algebra.md#why-the-four-strengthened-cases-follow). The [eight new questions](identities.md) were held apart during development. The first attempt missed only `eq-dial-a`. Letting single-variable equations use arbitrarily nested **input** terms within the parser limits solved that case in 45 steps. The score after that change is a regression result.
 
 ## Why a five-object model was hard to find
 
@@ -22,7 +39,7 @@ The returned [pentagon](../../../README.md#two-failures-in-125-triples) differs 
 
 ## What transferred?
 
-The two new sets were prepared separately and sealed before the first table solver saw them. On first use it answered **16/23**, up from 5/23. It found five new algebra counterexamples, including a seven-object Steiner quasigroup, and correctly handled all ten scheduling and buffer cases at their minimum sizes.
+The algebra and table scaling sets were prepared separately and sealed before the first table solver saw them. On first use it answered **16/23**, up from 5/23. It found five new algebra counterexamples, including a seven-object Steiner quasigroup, and correctly handled all ten scheduling and buffer cases at their minimum sizes.
 
 Four more algebra counterexamples followed after examining the misses. The solver now breaks symmetry between unnamed objects while filling operations, shares lookup rows between expressions and waits for multiple unknown arguments to settle before indexing a table. The eight-element ring uses both binary operations and all 128 available entries. The general limits on domain and certificate size stayed the same.
 
@@ -30,15 +47,11 @@ The [algebra audit](audit_algebra.py) supplies explicit models for the nine nega
 
 **Order sensitivity.** Reversing the premises and trying five seeded shuffles on each of the 19 new counterexample cases and the original lattice question gave 120/120 checked models. Some orders repeat. These checks count separately from the benchmark scores. The [small-table tests](../../../backend/test_table_search.py) also compare 64 pairs of laws against an exhaustive enumeration of all 16 binary operations on two elements.
 
-## What is still open?
+## What can still fail?
 
-All seven remaining questions returned **Unknown**. No decisive answer disagreed with a label.
+The [model search](../../../backend/counterexample.py) and [checker](../../../backend/verify_model.py) stop at ten objects and 128 table entries. Eleven distinct names require a larger model. Even a ten-object model with ten named constants, a binary relation and two unary relations needs 130 entries. The [boundary tests](../../../backend/test_counterexample.py) require these cases to stay inconclusive.
 
-| Cases | Evidence | Next experiment |
-| :--- | :--- | :--- |
-| Four size-nine cases | Each requires nine objects. Model search and certificate checking currently accept up to eight. | Measure the cost of larger tables separately from the number of objects. |
-| [Modular interval return and orthogonal projection](algebra.md#why-the-four-strengthened-cases-follow) | Both follow from substitutions into the modular law. The current proof search reaches its clause limit. | Try rewriting a subterm using a known equality and record the substitution for replay. |
-| [Involutory products](algebra.md#why-the-four-strengthened-cases-follow) | Every element is its own inverse. The proof must connect the two possible expressions for the inverse of a product. | Test whether the same rewriting approach handles associativity and identity laws. |
+The equality search only uses unconditional equations and ground inequalities. It first substitutes constants, then tries applications already present in the input. Equations with several variables get shallow applications in at most two positions. The budget allows 4,096 equation instances, 8,192 terms, up to 24 congruence passes per stage and 2,048 selected clauses within the ground search deadline. Equations that require inventing deeper terms may still be missed. An unsuccessful search never constitutes a proof.
 
 ## Earlier results
 
@@ -86,22 +99,25 @@ The [transfer test](transfer.md) includes only two dinner-related pairs. The fir
 
 ## How to reproduce
 
-Run from the repository root with the [backend dependencies](../../../backend/requirements.txt). The benchmark runner sends each question through the local Flask test client. The order checks and reference generator run directly in Python. Exit code 1 reports outstanding misses. Use `--csv` for each case’s status, final strategy clause count, model-search outcome, domain size and local timing.
+Run from the repository root with the [backend dependencies](../../../backend/requirements.txt). The runner posts only the formulas and the request for counterexamples to the local Flask test client. It verifies the returned models, checks required sizes and replays ground proofs. A mismatch, error or unknown results in a nonzero exit code.
 
 ```sh
-python benchmarks/university/run.py --harder
-python benchmarks/university/run.py --transfer
-python benchmarks/university/run.py --algebra
-python benchmarks/university/run.py --sweep
+python benchmarks/university/run.py --all
+python benchmarks/university/run.py --all --csv > current.csv
+python -m unittest discover -s backend
 python benchmarks/university/harder/check_orders.py
 python benchmarks/university/harder/make_sweep.py
-python benchmarks/university/run.py --algebra --csv > current.csv
-git worktree add --detach ../previous-prover 21c778f
-python benchmarks/university/run.py --algebra --checkout ../previous-prover --csv > before.csv
+```
+
+Use `--harder`, `--transfer`, `--algebra`, `--sweep` or `--identities` instead of `--all` to isolate a block. For a historical comparison keep the current runner and change the solver checkout. Expect one unknown on the first equality solver.
+
+```sh
+git worktree add --detach ../previous-prover 7b140c5
+python benchmarks/university/run.py --identities --checkout ../previous-prover
 git worktree remove ../previous-prover
 ```
 
-Use `5c92f81` in place of `21c778f` to reproduce the first table solver. Keep the current runner and change only the solver checkout. The `--harder` and `--algebra` runs currently exit 1 for the four scaling and three algebra misses respectively. See [the algebra audit](algebra.md#reproduction) for the optional Z3 check. Run `python -m unittest discover -s backend` to replay proofs and check exported models. The [regression test](../../../backend/test_logic.py) permits an unknown on the seven open cases and rejects a wrong answer on any case.
+The [regression tests](../../../backend/test_logic.py) check the remaining resolution derivations step by step and require a correct answer on every benchmark row. See [the algebra audit](algebra.md#reproduction) and [equality checks](identities.md#verification) for separate Z3 checks.
 
 ### How the answers were checked
 

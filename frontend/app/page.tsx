@@ -22,6 +22,7 @@ import {
   type ProblemError,
   type Proof,
   type Strategy,
+  maxModelSize,
   operators,
   strategies,
 } from './logic'
@@ -90,8 +91,8 @@ function Guide() {
             objects.
           </p>
           <p>
-            Counterexamples use up to eight objects. An Unknown result leaves the question open.
-            Arithmetic is unsupported.
+            Counterexamples use up to {maxModelSize} objects. An Unknown result leaves the question
+            open. Arithmetic is unsupported.
           </p>
         </div>
       </dialog>
@@ -172,7 +173,7 @@ export default function Home() {
     setExample(n)
     setProblem(examples[n])
     active.current = 'axioms.0'
-    void run(examples[n], strategy, examples[n].illustration === 'lattice')
+    void run(examples[n], strategy, ['lattice', 'orbit'].includes(examples[n].illustration ?? ''))
   }
 
   function converse() {
@@ -452,11 +453,7 @@ export default function Home() {
 
           <section className="panel result" aria-label="Result" ref={output}>
             {state.mode === 'done' ? (
-              <ProofPanel
-                proof={state.proof}
-                hint={current?.hint}
-                latticeProblem={current?.illustration === 'lattice' ? current : undefined}
-              >
+              <ProofPanel proof={state.proof} example={current}>
                 {current?.illustration === 'dinner' && <Dinner />}
               </ProofPanel>
             ) : (

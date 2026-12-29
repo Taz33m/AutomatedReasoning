@@ -1,0 +1,82 @@
+[
+  {
+    "id": "eq-dial-a",
+    "axioms": [
+      "forall x flip(flip(x)) = x",
+      "forall x flip(next(flip(x))) = prev(x)",
+      "forall x prev(next(x)) = x",
+      "forall x next(next(next(next(x)))) = x"
+    ],
+    "hypothesis": "forall x flip(next(next(flip(next(next(next(x))))))) = next(x)",
+    "expected": "proved"
+  },
+  {
+    "id": "eq-dial-b",
+    "axioms": [
+      "forall x flip(flip(x)) = x",
+      "forall x flip(next(flip(x))) = prev(x)",
+      "forall x prev(next(x)) = x",
+      "forall x next(next(next(next(x)))) = x"
+    ],
+    "hypothesis": "forall x flip(next(next(flip(next(next(next(x))))))) = prev(x)",
+    "expected": "counterexample"
+  },
+  {
+    "id": "eq-cap-a",
+    "axioms": [
+      "forall x forall y cap(x,y) = cap(y,x)",
+      "forall x forall y forall z cap(cap(x,y),z) = cap(x,cap(y,z))",
+      "forall x cap(x,x) = x"
+    ],
+    "hypothesis": "forall a forall b forall c forall d ((cap(a,b) = a and cap(b,c) = c) implies cap(cap(c,d),cap(a,b)) = cap(d,a))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "eq-cap-b",
+    "axioms": [
+      "forall x forall y cap(x,y) = cap(y,x)",
+      "forall x forall y forall z cap(cap(x,y),z) = cap(x,cap(y,z))",
+      "forall x cap(x,x) = x"
+    ],
+    "hypothesis": "forall a forall b forall c forall d ((cap(a,b) = a and cap(b,c) = b) implies cap(cap(c,d),cap(a,b)) = cap(d,a))",
+    "expected": "proved"
+  },
+  {
+    "id": "eq-tile-a",
+    "axioms": [
+      "forall x forall y forall z tile(x,tile(y,z)) = tile(tile(x,y),z)",
+      "forall x forall y tile(tile(x,y),x) = x"
+    ],
+    "hypothesis": "forall a forall b forall c forall d (tile(a,b) = tile(d,b) implies tile(a,c) = tile(d,c))",
+    "expected": "proved"
+  },
+  {
+    "id": "eq-tile-b",
+    "axioms": [
+      "forall x forall y forall z tile(x,tile(y,z)) = tile(tile(x,y),z)",
+      "forall x forall y tile(tile(x,y),x) = x"
+    ],
+    "hypothesis": "forall a forall b forall c forall d (tile(b,a) = tile(b,d) implies tile(a,c) = tile(d,c))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "eq-stamp-a",
+    "axioms": [
+      "forall s forall x forall y stamp(stamp(s,x),y) = stamp(s,y)",
+      "forall s forall x forall y paint(paint(s,x),y) = paint(s,y)",
+      "forall s forall x forall y stamp(paint(s,x),y) = paint(stamp(s,y),x)"
+    ],
+    "hypothesis": "forall s forall t forall x forall y forall z (stamp(s,x) = stamp(t,x) implies stamp(paint(stamp(s,Seal),z),y) = paint(stamp(t,Seal),z))",
+    "expected": "counterexample"
+  },
+  {
+    "id": "eq-stamp-b",
+    "axioms": [
+      "forall s forall x forall y stamp(stamp(s,x),y) = stamp(s,y)",
+      "forall s forall x forall y paint(paint(s,x),y) = paint(s,y)",
+      "forall s forall x forall y stamp(paint(s,x),y) = paint(stamp(s,y),x)"
+    ],
+    "hypothesis": "forall s forall t forall x forall y forall z (stamp(s,x) = stamp(t,x) implies stamp(paint(stamp(s,y),z),Seal) = paint(stamp(t,Seal),z))",
+    "expected": "proved"
+  }
+]

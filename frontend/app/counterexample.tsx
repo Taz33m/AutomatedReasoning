@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CircleCheck, Download, Grid2X2, RotateCcw, SquarePen } from 'lucide-react'
 import { type Certificate, type Proof, type Table, saveJSON } from './logic'
 import LatticeExplorer, { type Lattice } from './lattice'
+import OrbitExplorer, { type Orbit, UnaryTable } from './orbit'
 
 type Evaluation = { axioms: boolean[]; hypothesis: boolean }
 
@@ -99,11 +100,13 @@ export default function Counterexample({
   proof,
   hint,
   lattice,
+  orbit,
 }: {
   original: Certificate
   proof: Proof
   hint?: string
   lattice?: Lattice
+  orbit?: Orbit
 }) {
   const [current, setCurrent] = useState(original)
   const [values, setValues] = useState<Evaluation>(() => initialValues(original))
@@ -197,14 +200,20 @@ export default function Counterexample({
         </div>
         {lattice ? (
           <LatticeExplorer lattice={lattice} />
+        ) : orbit ? (
+          <OrbitExplorer orbit={orbit} />
         ) : (
           model.functions.map((f) =>
-            f.values.map((v, i) => (
-              <code key={f.name + ':' + i}>
-                {f.name}
-                {argumentsAt(i, model.size, f.arity)} = {v}
-              </code>
-            )),
+            f.arity === 1 ? (
+              <UnaryTable key={f.name} table={f} />
+            ) : (
+              f.values.map((v, i) => (
+                <code key={f.name + ':' + i}>
+                  {f.name}
+                  {argumentsAt(i, model.size, f.arity)} = {v}
+                </code>
+              ))
+            ),
           )
         )}
         {model.predicates.map((table, t) => (

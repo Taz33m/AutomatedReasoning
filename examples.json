@@ -73,6 +73,16 @@
   },
   {
     "axioms": [
+      "next(next(next(next(next(next(next(next(next(A))))))))) = A"
+    ],
+    "description": "If nine steps take you back to A, must three steps do the same?",
+    "hypothesis": "next(next(next(A))) = A",
+    "hint": "In this model, you visit eight other points before returning to A on the ninth step.",
+    "name": "Nine steps home",
+    "illustration": "orbit"
+  },
+  {
+    "axioms": [
       "forall x forall y meet(x,y) = meet(y,x)",
       "forall x forall y join(x,y) = join(y,x)",
       "forall x forall y forall z meet(x,meet(y,z)) = meet(meet(x,y),z)",
@@ -87,6 +97,17 @@
     "hypothesis": "forall x forall y forall z meet(x,join(y,z)) = join(meet(x,y),meet(x,z))",
     "name": "Lattice distributivity",
     "illustration": "lattice"
+  },
+  {
+    "axioms": [
+      "forall x forall y forall z mul(mul(x,y),z) = mul(x,mul(y,z))",
+      "forall x mul(Unit,x) = x",
+      "forall x mul(x,Unit) = x",
+      "forall x mul(x,x) = Unit"
+    ],
+    "description": "Each element is its own inverse. Reversing a product gives its inverse. Must multiplication commute?",
+    "hypothesis": "forall x forall y mul(x,y) = mul(y,x)",
+    "name": "Self-inverse products"
   },
   {
     "axioms": [

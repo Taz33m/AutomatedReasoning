@@ -133,7 +133,7 @@ def equality_instances(seeds, rules, check_time):
     pool = set()
 
     def collect(term):
-        if term.type == "const" or (term.depth == 2 and not term.get_variables()):
+        if not term.get_variables():
             pool.add(term)
         for child in term.args:
             collect(child)
@@ -157,22 +157,23 @@ def equality_instances(seeds, rules, check_time):
         return []
     terms = sorted(pool, key=lambda t: (t.weight, str(t)))
     leaves = [t for t in terms if not t.args]
-    applications = [t for t in terms if t.args]
+    applications = [t for t in terms if t.depth == 2]
+    unary = [t for t in terms if t.args]
     closure = Closure(rules, check_time)
     tried = 0
     try:
         for _, (a, b) in denials:
             closure.record(a)
             closure.record(b)
-        # Start with constants alone. Then substitute a shallow application
-        # for one or two variables at a time. Never feed generated terms
-        # back into the pool. This keeps associativity tractable.
+        # Start with constants. Expand one or two positions at a time.
+        # A one-variable law can use every nested term in the input,
+        # with no Cartesian product. Other laws use shallow applications.
+        # Generated terms never feed back into the pool.
         for width in range(3):
             for i, variables, pair in equations:
                 for expanded in combinations(variables, width):
-                    pools = [
-                        applications if v in expanded else leaves for v in variables
-                    ]
+                    compounds = unary if len(variables) == 1 else applications
+                    pools = [compounds if v in expanded else leaves for v in variables]
                     for values in product(*pools):
                         check_time()
                         if tried >= MAX_EQUATIONS:

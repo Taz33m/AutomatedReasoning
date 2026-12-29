@@ -1,34 +1,13 @@
 import { useState } from 'react'
 import { ArrowRight, ChevronDown } from 'lucide-react'
-import type { Certificate, Problem } from './logic'
+import { functionModel, type Certificate, type Problem } from './logic'
 
 type Triple = [number, number, number]
 
 export function readLattice(problem: Problem, certificate?: Certificate) {
-  if (
-    !certificate?.model ||
-    certificate.hypothesis !== problem.hypothesis ||
-    !Array.isArray(certificate.axioms) ||
-    certificate.axioms.length !== problem.axioms.length ||
-    !problem.axioms.every((a, i) => a === certificate.axioms[i])
-  )
-    return
-
-  const { size, functions, constants, predicates } = certificate.model
-  if (
-    !Number.isInteger(size) ||
-    size < 1 ||
-    size > 8 ||
-    !constants ||
-    typeof constants !== 'object' ||
-    Array.isArray(constants) ||
-    Object.keys(constants).length ||
-    !Array.isArray(predicates) ||
-    predicates.length ||
-    !Array.isArray(functions) ||
-    functions.length !== 2
-  )
-    return
+  const model = functionModel(problem, certificate)
+  if (!model || Object.keys(model.constants).length || model.functions.length !== 2) return
+  const { size, functions } = model
 
   const domain = Array.from({ length: size }, (_, i) => i)
   function operation(name: string) {

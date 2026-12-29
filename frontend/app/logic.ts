@@ -28,14 +28,45 @@ export type Step = {
   source: string | null
 }
 export type Table<T> = { name: string; arity: number; values: T[] }
+const modelSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
+export const maxModelSize = Math.max(...modelSizes)
 export type Certificate = Problem & {
   model: {
-    size: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+    size: (typeof modelSizes)[number]
     constants: Record<string, number>
     predicates: Table<boolean>[]
     functions: Table<number>[]
   }
 }
+
+// The diagrams interpret the function tables only for their original formulas.
+export function functionModel(problem: Problem, certificate?: Certificate) {
+  if (
+    !certificate?.model ||
+    Object.keys(certificate).length !== 3 ||
+    certificate.hypothesis !== problem.hypothesis ||
+    !Array.isArray(certificate.axioms) ||
+    certificate.axioms.length !== problem.axioms.length ||
+    !problem.axioms.every((a, i) => a === certificate.axioms[i])
+  )
+    return
+
+  const { size, functions, constants, predicates } = certificate.model
+  if (
+    Object.keys(certificate.model).length !== 4 ||
+    !modelSizes.includes(size) ||
+    !constants ||
+    typeof constants !== 'object' ||
+    Array.isArray(constants) ||
+    !Array.isArray(predicates) ||
+    predicates.length ||
+    !Array.isArray(functions) ||
+    !functions.every((f) => f && Object.keys(f).length === 3)
+  )
+    return
+  return certificate.model
+}
+
 export type Proof = {
   status: 'proved' | 'unknown' | 'counterexample'
   counterexample?: Certificate

@@ -323,6 +323,7 @@ dialog .panel-header { position: sticky; top: 0; background: white; padding-righ
   border-radius: 8px;
 }
 .relation-scroll:has(th:nth-child(6)) { --column-width: 58px; }
+.relation-scroll:has(th:nth-child(11)) { --column-width: 52px; }
 .relation { width: 100%; border-spacing: 0; table-layout: fixed; }
 .relation th, .relation td { padding: 4px 3px; text-align: center; font: 13px var(--mono); }
 .relation tr > :not(:last-child) { border-right: 1px solid var(--line); }
@@ -337,7 +338,7 @@ dialog .panel-header { position: sticky; top: 0; background: white; padding-righ
 .model-body button[aria-pressed="true"]:hover { background: #38383b; }
 .fact, .checks > div { display: grid; align-items: center; gap: 10px; }
 .fact { grid-template-columns: minmax(0, 1fr) 82px; }
-.checks > div { border-top: 1px solid var(--line); padding: 12px 0; grid-template-columns: 85px minmax(0,1fr) auto; }
+.checks > div { border-top: 1px solid var(--line); padding: 12px 0; grid-template-columns: 72px minmax(0,1fr) auto; }
 .checks > div:last-child { padding-bottom: 0; }
 .checks strong { font-weight: 600; }
 .model-hint { font-size: 12.5px; margin-bottom: 6px; }
@@ -427,7 +428,7 @@ dialog .panel-header { position: sticky; top: 0; background: white; padding-righ
   .proof-actions .quiet { padding-inline: 5px; }
 }
 
-.lattice { --left: #106847; --right: #97400e; display: grid; gap: 14px; margin-bottom: 6px; }
+.lattice, .orbit { --left: #106847; --right: #97400e; display: grid; gap: 14px; margin-bottom: 6px; }
 .calculation {
   display: flex;
   align-items: center;
@@ -485,3 +486,32 @@ dialog .panel-header { position: sticky; top: 0; background: white; padding-righ
 @media (max-width: 600px), (pointer: coarse) {
   .variables select { min-height: 44px; }
 }
+
+.unary th { padding-block: 7px; }
+.unary th:first-child { width: 76px; }
+.unary .active { background: var(--ink); color: white; }
+.cycle { position: relative; width: 232px; max-width: 100%; }
+.cycle svg { display: block; width: 100%; }
+.cycle path { stroke: #88888e; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.cycle path.visited { stroke: var(--ink); stroke-width: 2.8; }
+.cycle circle { fill: white; stroke: #88888e; stroke-width: 1.5; }
+.cycle text { font: 550 15px var(--mono); }
+.cycle .home { fill: var(--left); stroke: var(--left); }
+.cycle .current { fill: var(--right); stroke: var(--right); }
+.cycle :is(.home, .current) + text { fill: white; }
+.cycle output { position: absolute; inset: 0; display: grid; place-content: center; font: 550 14px var(--mono); }
+.walk { display: grid; flex: 1 1 226px; gap: 10px; }
+.walk button {
+  background: white;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 0 12px;
+  min-height: 44px;
+  box-shadow: var(--shadow);
+}
+.walk .field-heading button { width: 44px; }
+.walk strong { font-size: 14px; font-weight: 560; }
+.walk .jump { justify-content: space-between; min-height: 50px; }
+.walk code { font-weight: 600; color: var(--right); }
+.walk .jump:last-child code { color: var(--left); }
+.walk .jump[aria-pressed=true] code { color: white; }

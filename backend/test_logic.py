@@ -180,6 +180,7 @@ class SearchTests(unittest.TestCase):
             ("transfer", 16),
             ("algebra", 13),
             ("sweep", 10),
+            ("identities", 8),
         ):
             rows = json.loads((root / f"{group}.json").read_text())
             self.assertEqual(len(rows), count)
