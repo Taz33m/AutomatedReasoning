@@ -1,0 +1,159 @@
+"""End-to-end evidence for small countermodels and honest inconclusive results."""
+
+import json
+import subprocess
+import sys
+import unittest
+from itertools import product
+from pathlib import Path
+from unittest.mock import patch
+
+from api import app
+from test_countermodels import interpretations, world
+from verify_model import verify_model
+
+EACH = "forall x exists y Trusts(x,y)"
+SHARED = "exists y forall x Trusts(x,y)"
+
+
+class CounterexampleTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+
+    def check(self, axioms, hypothesis, **extra):
+        body = {"axioms": axioms, "hypothesis": hypothesis, "counterexamples": True}
+        response = self.client.post("/api/prove", json={**body, **extra})
+        self.assertEqual(response.status_code, 200)
+        return response.json
+
+    def test_quantifier_swap(self):
+        result = self.check([EACH], SHARED)
+        self.assertEqual(result["status"], "counterexample")
+        self.assertFalse(result["proved"])
+        report = result["counterexample"]
+        self.assertEqual(report["model"]["size"], 2)
+        self.assertTrue(verify_model(**report))
+        self.assertNotIn("$s", result["trace"])
+        self.assertNotIn("UNKNOWN", result["trace"])
+        self.assertEqual(self.check([SHARED], EACH)["status"], "proved")
+        self.assertEqual(
+            self.check([EACH], SHARED, counterexamples=False)["status"], "unknown"
+        )
+        self.assertEqual(
+            self.check(["P", "not P"], "Q")["reason"], "inconsistent_axioms"
+        )
+
+    def test_cli_with_site_packages_disabled(self):
+        def run(premise, goal, *options):
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "-S",
+                    Path(__file__).with_name("check.py"),
+                    "--axiom",
+                    premise,
+                    "--goal",
+                    goal,
+                    *options,
+                ],
+                text=True,
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+
+        report = run(EACH, SHARED, "--certificate")
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertTrue(verify_model(**json.loads(report.stdout)))
+        self.assertIn("PROVED", run(SHARED, EACH).stdout)
+        rejected = run(SHARED, EACH, "--certificate")
+        self.assertEqual((rejected.returncode, rejected.stdout), (1, ""))
+        self.assertEqual(run("P(", "Q").returncode, 2)
+
+    def test_edit(self):
+        report = self.check([EACH], SHARED)["counterexample"]
+        table = report["model"]["predicates"][0]
+        for bits, truth in [
+            ([True, False, False, True], ([True], False)),
+            ([True, True, False, True], ([True], True)),
+            ([False, False, False, True], ([False], False)),
+        ]:
+            table["values"] = bits
+            r = self.client.post("/api/evaluate", json=report)
+            self.assertEqual((r.json["axioms"], r.json["hypothesis"]), truth)
+        table["values"].pop()
+        self.assertEqual(
+            self.client.post("/api/evaluate", json=report).status_code, 400
+        )
+        self.assertEqual(
+            self.client.post("/api/prove", json={"counterexamples": "no"}).status_code,
+            400,
+        )
+
+    def test_bounds_do_not_decide_a_question(self):
+        # Three distinct pairs of truth values force at least three objects.
+        needs_three = ["P(A)", "not P(B)", "not P(C)", "Q(B)", "not Q(C)"]
+        huge = "R(" + ",".join(["x"] * 60) + ")"
+        cases = [
+            (needs_three, "false", "bounded"),
+            (["P(A)", "not P(B)"], huge, "table_limit"),
+            ([" iff ".join(["P"] * 80)], "Q", "work_limit"),
+        ]
+        for axioms, goal, why in cases:
+            result = self.check(axioms, goal)
+            self.assertEqual(result["status"], "unknown")
+            self.assertEqual(result["model_search"], why)
+            self.assertNotIn("counterexample", result)
+        with patch("counterexample.MAX_WORK", 1):
+            self.assertEqual(self.check([EACH], SHARED)["model_search"], "work_limit")
+        with patch("counterexample.verify_model", return_value=False):
+            self.assertEqual(self.check([EACH], SHARED)["model_search"], "unverified")
+        truth = self.check(
+            ["P", "P implies Q"], "Q", strategy="breadth_first", max_iterations=1
+        )
+        self.assertEqual(
+            (truth["status"], truth["reason"]), ("unknown", "iteration_limit")
+        )
+
+    def test_functions_free_variables_and_eliminated_symbols(self):
+        for axioms, goal in [
+            (["P(f(A))"], "P(f(B))"),
+            (["forall x R(x,f(x))"], "exists x R(x,x)"),
+            (["P(P)", "P(B)"], "P(x)"),
+            (["true or R(f(A))"], "false"),
+            (["P implies Q", "Q"], "P"),
+            ([], "false"),
+        ]:
+            with self.subTest(axioms=axioms, goal=goal):
+                report = self.check(axioms, goal)["counterexample"]
+                self.assertTrue(verify_model(**report))
+                self.assertNotIn("$", str(report))
+
+    def test_all_1024_pairs_against_handwritten_interpretations(self):
+        # Up to renaming there are two cases: A and B coincide or differ.
+        worlds = [*interpretations(), *interpretations(0, 0)]
+        counts = {"proved": 0, "counterexample": 0}
+        for premise, goal in product(worlds[0], repeat=2):
+            with self.subTest(premise=premise, goal=goal):
+                result = self.check([premise], goal)
+                if not any(w[premise] and not w[goal] for w in worlds):
+                    # A bounded miss is insufficient. Demand a resolution proof.
+                    self.assertEqual(result["status"], "proved")
+                    self.assertEqual(result["steps"][-1]["clause"], "□")
+                    counts["proved"] += 1
+                    continue
+                self.assertEqual(result["status"], "counterexample")
+                model = result["counterexample"]["model"]
+                names = model["constants"]
+                tables = {t["name"]: t["values"] for t in model["predicates"]}
+                # Duplicate the sole object of a singleton world. Every copy
+                # behaves identically, so these equality-free formulas agree.
+                bits = []
+                for name, length in [("P", 2), ("Q", 2), ("R", 4)]:
+                    entries = tables.get(name, [False])
+                    bits.extend(entries if len(entries) == length else entries * length)
+                facts = world(bits, names.get("A", 0), names.get("B", 0))
+                self.assertTrue(facts[premise])
+                self.assertFalse(facts[goal])
+                counts["counterexample"] += 1
+        self.assertEqual(counts, {"proved": 106, "counterexample": 918})

@@ -70,15 +70,16 @@ class ProofStep:
         return f"{self.operation.title()} ({parents}) [{', '.join(details)}] → {self.clause}"
 
 
-def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
+def parse_problem(axioms: list[str], hypothesis: str):
     """Validate the entire problem before attempting an expansion or proof."""
     if not isinstance(axioms, list) or len(axioms) > MAX_AXIOMS:
         raise FormulaError(f"Provide an array of up to {MAX_AXIOMS} axioms.")
-    formulas, arities = [], {}
+    formulas, arities, constants = [], {}, set()
     for i, text in enumerate([*axioms, hypothesis]):
         try:
             grammar = Grammar(text)
             formulas.append(grammar.parse())
+            constants.update(grammar.constants)
             for name, count in grammar.arities.items():
                 if arities.setdefault(name, count) != count:
                     raise FormulaError(
@@ -88,6 +89,11 @@ def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
             exc.field = "hypothesis" if i == len(axioms) else f"axioms.{i}"
             raise
 
+    return formulas, arities, constants
+
+
+def inputs(axioms: list[str], hypothesis: str) -> list[ProofStep]:
+    formulas, _, _ = parse_problem(axioms, hypothesis)
     parser = LogicParser()
     seeds = []
     for i, formula in enumerate(formulas):

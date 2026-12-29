@@ -7,8 +7,10 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from counterexample import check_result
 from inference_engine import MAX_ITERATIONS, HybridProver, InferenceEngine
 from logic_parser import FormulaError, LogicParser, SizeLimit
+from verify_model import evaluate_model
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 96 * 1024
@@ -44,6 +46,9 @@ def prove():
     hypothesis = data.get("hypothesis")
     strategy = data.get("strategy", "hybrid")
     limit = data.get("max_iterations", MAX_ITERATIONS)
+    check = data.get("counterexamples", False)
+    if type(check) is not bool:
+        raise FormulaError("Use true or false.", field="counterexamples")
     if type(limit) is not int or not 1 <= limit <= MAX_ITERATIONS:
         raise FormulaError(
             f"Use an iteration limit from 1 to {MAX_ITERATIONS}.",
@@ -57,7 +62,20 @@ def prove():
         engine.prove(axioms, hypothesis)
         result = engine.result()
     result["steps"] = [step.as_dict() for step in result["steps"]]
-    return jsonify(result)
+    return jsonify(check_result(result, axioms, hypothesis) if check else result)
+
+
+@app.post("/api/evaluate")
+def evaluate():
+    data = payload()
+    values = evaluate_model(
+        data.get("axioms"), data.get("hypothesis"), data.get("model")
+    )
+    if values is None:
+        return jsonify(
+            status="invalid", error="Invalid model or evaluation limit reached."
+        ), 400
+    return jsonify(axioms=values[:-1], hypothesis=values[-1])
 
 
 @app.post("/api/parse")

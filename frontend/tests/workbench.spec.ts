@@ -6,6 +6,9 @@ const proved = (page: Page) => page.getByRole('heading', { name: 'Proved', exact
 
 async function launch(page: Page) {
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Counterexample' })).toBeVisible()
+  await button(page, 'Examples').click()
+  await page.getByRole('dialog').getByRole('button', { name: /Socrates/ }).click()
   await expect(proved(page)).toBeVisible()
 }
 
@@ -33,7 +36,7 @@ test('replay a resolution and jump to its parents', async ({ page, context }) =>
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('separate an invalid term, a failed search, and a proof', async ({ page }) => {
+test('separate an invalid term, a function counterexample, and a proof', async ({ page }) => {
   await launch(page)
   await page.getByRole('button', { name: /New/ }).click()
   await expect(proved(page)).toHaveCount(0)
@@ -46,9 +49,9 @@ test('separate an invalid term, a failed search, and a proof', async ({ page }) 
   await expect(field(page, 'Hypothesis')).toBeFocused()
   await field(page, 'Hypothesis').fill('P(f(B))')
   await field(page, 'Hypothesis').press('Control+Enter')
-  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Counterexample' })).toBeVisible()
   await page.getByRole('combobox').selectOption('breadth_first')
-  await expect(page.getByRole('heading', { name: 'Unknown' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Counterexample' })).toHaveCount(0)
   await field(page, 'Hypothesis').fill('P(f(A))')
   await button(page, 'Run proof').click()
   await expect(proved(page)).toBeVisible()
@@ -83,7 +86,7 @@ test('edit a problem while a proof is in flight, then retry a network failure', 
   await expect(page.getByText('Prover unavailable')).toBeVisible()
   await expect(proved(page)).toHaveCount(0)
   await button(page, 'Retry').click()
-  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Counterexample' })).toBeVisible()
 })
 
 test('insert a logical symbol and prove a tautology with no axioms', async ({ page }) => {
@@ -100,7 +103,9 @@ test('insert a logical symbol and prove a tautology with no axioms', async ({ pa
   await expect(proved(page)).toBeVisible()
 })
 
-test('typing after replacing a selection stays before the rest of the formula', async ({ page }) => {
+test('typing after replacing a selection stays before the rest of the formula', async ({
+  page,
+}) => {
   await launch(page)
   const goal = field(page, 'Hypothesis')
   await goal.fill('P and Q')
@@ -116,7 +121,7 @@ test('explore examples and inspect conflicting axioms at phone widths', async ({
   await launch(page)
   for (const [name, result] of [
     ['Family tree', 'Proved'],
-    ['Missing premise', 'Unknown'],
+    ['Missing premise', 'Counterexample'],
     ['Conflicting axioms', 'Conflicting axioms'],
   ]) {
     await button(page, 'Examples').click()
@@ -135,4 +140,53 @@ test('explore examples and inspect conflicting axioms at phone widths', async ({
   }
   await expect(page.getByText(/axioms alone contradict/)).toBeVisible()
   await expect(page.getByText('Negated hypothesis')).toHaveCount(0)
+})
+
+test('inspect a witness, recheck edits, export and prove the converse', async ({ page }) => {
+  await page.goto('/')
+  const save = button(page, 'Save JSON')
+  const cell = button(page, 'Trusts(0, 1)')
+  await expect(cell).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.checks > div').last()).toContainText('False')
+  const download = page.waitForEvent('download')
+  await save.click()
+  const file = await download
+  expect(file.suggestedFilename()).toEqual('counterexample.json')
+  const { readFile } = await import('node:fs/promises')
+  const report = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(report.axioms).toEqual(['forall x exists y Trusts(x,y)'])
+  expect(report.hypothesis).toEqual('exists y forall x Trusts(x,y)')
+  expect(report.model.predicates[0].values).toEqual([true, false, false, true])
+  await cell.click()
+  await expect(page.getByText(/hypothesis holds in this model/)).toBeVisible()
+  await expect(save).toHaveCount(0)
+  await expect(page.locator('.checks > div').last()).toContainText('True')
+  await button(page, 'Reset').click()
+  await button(page, 'Trusts(0, 0)').click()
+  await expect(page.getByText(/Axiom 1 is false/)).toBeVisible()
+  await expect(save).toHaveCount(0)
+  await button(page, 'Check converse').click()
+  await expect(proved(page)).toBeVisible()
+  await expect(field(page, 'Hypothesis')).toHaveValue(report.axioms[0])
+  await button(page, 'Check converse').click()
+  await expect(save).toBeVisible()
+})
+
+test('failed edits keep the last checked model, and larger domains stay open', async ({ page }) => {
+  await page.goto('/')
+  await page.route('**/api/evaluate', (route) => route.abort(), { times: 1 })
+  const cell = button(page, 'Trusts(0, 1)')
+  await cell.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'previous model' })).toBeVisible()
+  await expect(cell).toHaveAttribute('aria-pressed', 'false')
+  for (const width of [320, 390, 900, 1380]) {
+    await page.setViewportSize({ width, height: 820 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await field(page, 'Axiom 1').fill('P(A) and not P(B) and not P(C) and Q(B) and not Q(C)')
+  await field(page, 'Hypothesis').fill('false')
+  await button(page, 'Run proof').click()
+  await expect(page.getByRole('heading', { name: 'Unknown' })).toBeVisible()
+  await expect(page.getByText(/Larger domains remain open/)).toBeVisible()
+  await expect(button(page, 'Save JSON')).toHaveCount(0)
 })

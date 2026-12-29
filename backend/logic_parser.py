@@ -158,6 +158,7 @@ class Grammar:
         self.free: set[str] = set()
         self.bound: list[str] = []
         self.arities: dict[str, int] = {}
+        self.constants: set[str] = set()
 
     @property
     def token(self):
@@ -252,6 +253,7 @@ class Grammar:
             self.error("Expected a variable, constant or function argument.")
         name = self.take()
         if name[0].isupper():
+            self.constants.add(name)
             return Term("const", name, self.arguments(name, "constant"))
         if self.token == "(":
             return Term("func", name, self.arguments(name, "function"))

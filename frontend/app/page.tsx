@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ArrowUpDown,
   BookOpen,
   Check,
   ChevronDown,
@@ -127,6 +128,7 @@ export default function Home() {
           axioms: input.axioms,
           hypothesis: input.hypothesis,
           strategy: method,
+          counterexamples: true,
         }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
       })
@@ -161,6 +163,20 @@ export default function Home() {
     setProblem(examples[n])
     active.current = 'axioms.0'
     void run(examples[n], strategy)
+  }
+
+  function converse() {
+    const swapped = { axioms: [problem.hypothesis], hypothesis: problem.axioms[0] }
+    setProblem(swapped)
+    const index = examples.findIndex(
+      (x) =>
+        x.axioms.length === 1 &&
+        x.axioms[0] === swapped.axioms[0] &&
+        x.hypothesis === swapped.hypothesis,
+    )
+    setExample(index < 0 ? null : index)
+    active.current = 'axioms.0'
+    void run(swapped, strategy, true)
   }
 
   function invalidate() {
@@ -364,7 +380,19 @@ export default function Home() {
                 {!problem.axioms.length && <p>No axioms. Only logical truths can be proved.</p>}
               </div>
               <div className="field-group">
-                <label htmlFor="hypothesis">Hypothesis</label>
+                <div className="field-heading">
+                  <label htmlFor="hypothesis">Hypothesis</label>
+                  {problem.axioms.length === 1 && (
+                    <button
+                      className="quiet"
+                      disabled={!canRun || !problem.axioms[0].trim()}
+                      onClick={converse}
+                      title="Swap the axiom and hypothesis and run again"
+                    >
+                      <ArrowUpDown size={14} /> Check converse
+                    </button>
+                  )}
+                </div>
                 {row(problem.hypothesis)}
               </div>
               <div className="field-group">
@@ -407,7 +435,7 @@ export default function Home() {
 
           <section className="panel result" aria-label="Result" ref={output}>
             {state.mode === 'done' ? (
-              <ProofPanel proof={state.proof} />
+              <ProofPanel proof={state.proof} hint={current?.hint} />
             ) : (
               <>
                 <div className="panel-header">
@@ -419,7 +447,7 @@ export default function Home() {
                   {waiting ? (
                     <>
                       <LoaderCircle className="spin" />
-                      <h3>Searching for a proof…</h3>
+                      <h3>Checking the argument…</h3>
                     </>
                   ) : state.mode === 'unavailable' ? (
                     <>
@@ -441,7 +469,7 @@ export default function Home() {
                   ) : (
                     <>
                       <h3>Ready to run</h3>
-                      <p>Run the proof to inspect each inference.</p>
+                      <p>Run a search for a proof or a counterexample.</p>
                     </>
                   )}
                 </div>

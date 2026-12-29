@@ -22,8 +22,18 @@ export type Step = {
   axiom_index: number | null
   source: string | null
 }
+export type Table<T> = { name: string; arity: number; values: T[] }
+export type Certificate = Problem & {
+  model: {
+    size: 1 | 2
+    constants: Record<string, number>
+    predicates: Table<boolean>[]
+    functions: Table<number>[]
+  }
+}
 export type Proof = {
-  status: 'proved' | 'unknown'
+  status: 'proved' | 'unknown' | 'counterexample'
+  counterexample?: Certificate
   reason: string
   message: string
   strategy: Strategy

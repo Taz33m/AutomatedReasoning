@@ -122,7 +122,10 @@ class SearchTests(unittest.TestCase):
             for ex in examples:
                 with self.subTest(name=ex["name"], strategy=strategy):
                     proved, _, steps = engine.prove(ex["axioms"], ex["hypothesis"])
-                    self.assertEqual(proved, ex["name"] != "Missing premise")
+                    self.assertEqual(
+                        proved,
+                        ex["name"] not in ("Missing premise", "Who trusts whom?"),
+                    )
                     if proved:
                         self.check_replay(steps)
                     if ex["name"] == "Conflicting axioms":

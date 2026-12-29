@@ -5,7 +5,8 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Hybrid Theorem Prover',
-  description: 'Explore first-order resolution proofs one clause at a time.',
+  description:
+    'Check a first-order argument by tracing a proof or exploring a verified counterexample.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 """Independent semantic checks for the resolution engine.
 
-A and B name two distinct objects in these interpretations. A single
+By default A and B name two distinct objects. A single
 counterexample rules out a claimed proof. Failure to find one in this
 small domain doesn't establish a theorem.
 """
@@ -12,48 +12,53 @@ from operator import and_, or_
 from inference_engine import STRATEGIES, InferenceEngine
 
 
-def interpretations():
+def interpretations(a=0, b=1):
     for bits in product((False, True), repeat=8):
-        p, q = bits[:2], bits[2:4]
-        r = [bits[4:6], bits[6:8]]
-        yield {
-            "P(A)": p[0],
-            "P(B)": p[1],
-            "Q(A)": q[0],
-            "not P(A)": not p[0],
-            "P(A) or P(B)": any(p),
-            "P(A) iff P(B)": p[0] == p[1],
-            "P(A) implies Q(A)": not p[0] or q[0],
-            "exists x P(x)": any(p),
-            "forall x P(x)": all(p),
-            "not exists x P(x)": not any(p),
-            "not forall x P(x)": not all(p),
-            "forall x (P(x) implies Q(x))": all(not a or b for a, b in zip(p, q)),
-            "exists x (P(x) and Q(x))": any(map(and_, p, q)),
-            "forall x (P(x) or Q(x))": all(map(or_, p, q)),
-            "(exists x P(x)) and (exists x Q(x))": any(p) and any(q),
-            "(exists x P(x)) implies (forall y Q(y))": not any(p) or all(q),
-            "R(A,B)": r[0][1],
-            "R(A,A)": r[0][0],
-            "not R(B,A)": not r[1][0],
-            "forall x R(x,x)": r[0][0] and r[1][1],
-            "exists x R(x,x)": r[0][0] or r[1][1],
-            "exists x forall y R(x,y)": any(map(all, r)),
-            "forall y exists x R(x,y)": all(map(any, zip(*r))),
-            "forall x exists y R(x,y)": all(map(any, r)),
-            "exists y forall x R(x,y)": any(map(all, zip(*r))),
-            "forall x forall y R(x,y)": all(map(all, r)),
-            "exists x exists y R(x,y)": any(map(any, r)),
-            "forall x (P(x) implies (exists y R(x,y)))": all(
-                not a or any(b) for a, b in zip(p, r)
-            ),
-            "exists x (P(x) and (forall y R(x,y)))": any(
-                a and all(b) for a, b in zip(p, r)
-            ),
-            "exists x (P(x) and (exists x Q(x)))": any(p) and any(q),
-            "forall x (P(x) or (exists x Q(x)))": all(p) or any(q),
-            "forall x (P(x) iff Q(x))": p == q,
-        }
+        yield world(bits, a, b)
+
+
+def world(bits, a, b):
+    """Hand-written truth conditions, independent of both parser and evaluator."""
+    p, q = bits[:2], bits[2:4]
+    r = [bits[4:6], bits[6:8]]
+    return {
+        "P(A)": p[a],
+        "P(B)": p[b],
+        "Q(A)": q[a],
+        "not P(A)": not p[a],
+        "P(A) or P(B)": p[a] or p[b],
+        "P(A) iff P(B)": p[a] == p[b],
+        "P(A) implies Q(A)": not p[a] or q[a],
+        "exists x P(x)": any(p),
+        "forall x P(x)": all(p),
+        "not exists x P(x)": not any(p),
+        "not forall x P(x)": not all(p),
+        "forall x (P(x) implies Q(x))": all(not a or b for a, b in zip(p, q)),
+        "exists x (P(x) and Q(x))": any(map(and_, p, q)),
+        "forall x (P(x) or Q(x))": all(map(or_, p, q)),
+        "(exists x P(x)) and (exists x Q(x))": any(p) and any(q),
+        "(exists x P(x)) implies (forall y Q(y))": not any(p) or all(q),
+        "R(A,B)": r[a][b],
+        "R(A,A)": r[a][a],
+        "not R(B,A)": not r[b][a],
+        "forall x R(x,x)": r[0][0] and r[1][1],
+        "exists x R(x,x)": r[0][0] or r[1][1],
+        "exists x forall y R(x,y)": any(map(all, r)),
+        "forall y exists x R(x,y)": all(map(any, zip(*r))),
+        "forall x exists y R(x,y)": all(map(any, r)),
+        "exists y forall x R(x,y)": any(map(all, zip(*r))),
+        "forall x forall y R(x,y)": all(map(all, r)),
+        "exists x exists y R(x,y)": any(map(any, r)),
+        "forall x (P(x) implies (exists y R(x,y)))": all(
+            not a or any(b) for a, b in zip(p, r)
+        ),
+        "exists x (P(x) and (forall y R(x,y)))": any(
+            a and all(b) for a, b in zip(p, r)
+        ),
+        "exists x (P(x) and (exists x Q(x)))": any(p) and any(q),
+        "forall x (P(x) or (exists x Q(x)))": all(p) or any(q),
+        "forall x (P(x) iff Q(x))": p == q,
+    }
 
 
 class FiniteModelTests(unittest.TestCase):

@@ -1,10 +1,59 @@
-# Hybrid Theorem Prover
+# AutomatedReasoning
 
-Explore classical first-order logic with a local resolution prover. Run one of [eight examples](examples.json), inspect the clauses behind each inference, or edit the problem and try a new proof.
+**Everyone trusts someone. Does that mean there’s one person everyone trusts?**
 
-![Socrates proof with the substitution and complementary literals expanded](docs/workbench.png)
+Try it with Python 3.10 or newer from the repository root. The command uses only the standard library.
 
-## Run locally
+```sh
+python3 backend/check.py \
+  --axiom 'forall x exists y Trusts(x,y)' \
+  --goal 'exists y forall x Trusts(x,y)'
+```
+
+The result is **COUNTEREXAMPLE**. In this two-person world, each person trusts only themselves. Every row has a true cell. Neither column has two.
+
+| Trusts | Person 0 | Person 1 |
+| :--- | :---: | :---: |
+| Person 0 | True | False |
+| Person 1 | False | True |
+
+Swap the two formulas and the result is **PROVED**. If one person has everyone’s trust, that person supplies a witness for every row.
+
+[Open the local workbench](#run-the-workbench) · [Check your own argument](#check-your-own-argument) · [Verify a result](#verify-a-counterexample) · [Search limits](#search-and-limits)
+
+![The workbench shows both quantifier orders and a checked interpretation of Trusts on two people.](docs/trust.png)
+
+## Check your own argument
+
+Give one `--axiom` per premise and one `--goal`. Omit the axioms to test a logical truth.
+
+```sh
+python3 backend/check.py --axiom 'P implies Q' --axiom 'Q' --goal 'P'
+```
+
+Here `P = False` and `Q = True` satisfy both assumptions. Observing the consequence alone doesn’t establish the cause. The same premises and goal can be entered in the workbench.
+
+| Result | What you can conclude |
+| :--- | :--- |
+| Proved | Resolution derived a contradiction using the negated goal. This does not establish that the axioms are consistent. |
+| Conflicting axioms | The proof reaches a contradiction using only the axioms. In classical logic any conclusion follows. Check the premises first. |
+| Counterexample | Every axiom holds in a particular model where the goal is false. The goal might be true in other models. |
+| Unknown | Neither search settled the question within its limits. |
+
+## Verify a counterexample
+
+Use **Save JSON** in the workbench or send the command’s certificate straight into the checker.
+
+```sh
+python3 backend/check.py --axiom 'P implies Q' --axiom 'Q' --goal 'P' --certificate \
+  | python3 backend/verify_model.py
+```
+
+Expect `Verified counterexample.` To recheck a saved file, use `python3 backend/verify_model.py < counterexample.json`. The [checker](backend/verify_model.py) shares the grammar but evaluates the original formulas directly. It never calls resolution, clause conversion or model search. Compare the included formulas with the question you intended to ask.
+
+The checker exits 0 only on success. The ordinary `check.py` command exits 0 for a completed decision, 1 for unknown and 2 for invalid input. With `--certificate`, only a verified counterexample produces output on stdout and exits 0.
+
+## Run the workbench
 
 Use Python 3.10+ and Node.js 20.9+ with npm. From the repository root, start the Flask API in one terminal.
 
@@ -25,11 +74,20 @@ npm run dev
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000). Next.js forwards `/api` calls to `http://127.0.0.1:5000`. If that port is busy, set `PORT=5050` for Flask and `PROVER_URL=http://127.0.0.1:5050` before starting or building Next.js.
 
+The app starts with **Who trusts whom?** Change either false cell to true. One column now contains two true cells, so the hypothesis holds in this edited model. Reset the table or select **Check converse** to swap the single axiom and hypothesis and run the search again. Changing a table edits just that interpretation. Changing the formulas starts a new problem.
+
 ## Read a proof
 
-The app runs **Socrates** on load. Step 4 substitutes `Socrates` for `x` in the universal rule. It cancels `Human(Socrates)` against `¬Human(Socrates)`, leaving `Mortal(Socrates)`. Step 5 resolves that with the negated hypothesis to produce the empty clause `□`. Expand either step to visit its parents. **Trace** shows a text version.
+Choose **Examples → Socrates**. Step 4 substitutes `Socrates` for `x` in the universal rule. It cancels `Human(Socrates)` against `¬Human(Socrates)`, leaving `Mortal(Socrates)`. Step 5 resolves that with the negated hypothesis to produce the empty clause `□`. Expand either step to visit its parents. **Trace** shows a text version.
 
-Change the second axiom to `Human(Plato)` and press **Run proof** or **Ctrl/⌘ + Enter**. The result becomes **Unknown**. No contradiction was found, so the hypothesis remains undecided. **Conflicting axioms** means the displayed proof derives a contradiction without using the hypothesis. Any conclusion follows from inconsistent premises in classical logic. The engine does not separately establish consistency.
+Change the second axiom to `Human(Plato)` and press **Run proof** or **Ctrl/⌘ + Enter**. The result changes to **Counterexample**. Inspect which objects are human and which are mortal. The rule leaves Socrates’s mortality open once the assumption about him is removed.
+
+<details>
+<summary>See the resolution steps</summary>
+
+![Socrates proof with the substitution and complementary literals expanded](docs/workbench.png)
+
+</details>
 
 ## Write formulas
 
@@ -42,10 +100,12 @@ Change the second axiom to `Human(Plato)` and press **Run proof** or **Ctrl/⌘ 
 ```sh
 curl -s http://127.0.0.1:5000/api/prove \
   -H 'Content-Type: application/json' \
-  -d '{"axioms":["forall x R(x,f(x))"],"hypothesis":"forall x exists y R(x,y)","strategy":"hybrid"}'
+  -d '{"axioms":["forall x exists y Trusts(x,y)"],"hypothesis":"exists y forall x Trusts(x,y)","counterexamples":true}'
 ```
 
-`POST /api/prove` accepts zero to 24 axioms and a hypothesis. The response includes `status` (`proved` or `unknown`), `reason`, `steps`, `trace` and search statistics. JSON parent and axiom indices start at zero. The UI and text trace number steps from one. Successful traces retain only ancestors of `□`. Unknown results include the search log. Invalid formulas return HTTP 400 with a field and, when available, a one-based character position.
+`POST /api/prove` accepts zero to 24 axioms and a hypothesis. By default it runs resolution alone for compatibility. The response includes `status` (`proved` or `unknown`), `reason`, `steps`, `trace` and search statistics. JSON parent and axiom indices start at zero. The UI and text trace number steps from one. Successful traces retain only ancestors of `□`. Unknown results include the search log. Invalid formulas return HTTP 400 with a field and, when available, a one-based character position.
+
+Set `counterexamples: true` to enable the same model search as the workbench. A checked result has `status: "counterexample"`, a `resolution_reason` and a `counterexample` object containing `axioms`, `hypothesis` and `model`. Send that object to `POST /api/evaluate` to get a Boolean per axiom and one for the hypothesis. Invalid or over-budget interpretations return HTTP 400. The model uses zero-based object IDs and complete row-major tables with the last argument varying fastest. Different constants can refer to one object.
 
 `POST /api/parse` takes `{"statement":"P implies Q"}` and returns clauses in conjunctive normal form. `GET /api/examples` lists the examples. `GET /api/health` checks the server.
 
@@ -53,9 +113,13 @@ curl -s http://127.0.0.1:5000/api/prove \
 
 The [parser](backend/logic_parser.py) standardizes bound variables and introduces fresh Skolem terms such as `$s1(x)`. The [engine](backend/inference_engine.py) applies resolution and factoring with an occurs check. Choose `unit_preference`, `size_weight`, `breadth_first` or `set_of_support`. The last prioritizes the negated hypothesis before falling back to unrestricted search. The default `hybrid` tries other strategies when a search budget runs out.
 
-This is an educational, bounded prover without equality or arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit yields **Unknown**, never a disproof.
+This is an educational, bounded prover without equality or arithmetic. It can miss valid proofs. Each formula allows up to 2,048 characters and 256 tokens. Conversion limits clause expansion and term size. Each strategy has a one-second search budget, a 384-clause cap and a configurable `max_iterations` from 1 to 1,000. A limit leaves the proof search undecided. Only a checked model can establish a counterexample.
 
-## Verify
+When enabled, [model search](backend/counterexample.py) tries domains of one and two objects after an inconclusive proof attempt. The search assigns values as clauses require them. It limits visible tables to 128 entries in total, pending assignments to 256 and evaluation work to 100,000 reads per size. The verifier also has an independent 100,000-step budget. A limit or failed check leaves the answer unknown.
+
+For example, `P(A) and not P(B) and not P(C) and Q(B) and not Q(C)` needs three distinct objects. With that axiom and goal `false`, expect **Unknown**. The premises are satisfiable, but neither supported domain can exhibit that fact.
+
+## Verify the project
 
 With the virtual environment active, run these commands from the repository root. Stop any local prover first. The browser tests start their own servers.
 
@@ -71,6 +135,20 @@ npm run build
 npm test
 ```
 
-The tests replay proof steps, compare 169 propositional entailments with truth tables and check 913 premise–goal pairs with known two-element countermodels across all four strategies. Browser tests exercise the real API, keyboard editing, proof navigation, stale responses and mobile layouts.
+The tests replay proof steps, compare 169 propositional entailments with truth tables and check that none of four resolution strategies proves any of 913 pairs with known two-element countermodels. Browser tests exercise the real API, keyboard editing, proof navigation, stale responses and mobile layouts.
+
+The [end-to-end test](backend/test_counterexample.py) tries all 1,024 ordered pairs of 32 small formulas. It checks the returned models against [handwritten truth conditions](backend/test_countermodels.py), including the case where two constants name the same object. It requires a resolution proof for every remaining pair.
+
+| Outcome | [Previous prover](https://github.com/Taz33m/AutomatedReasoning/tree/1c8f5db) | With model search |
+| :--- | ---: | ---: |
+| Checked counterexample | 0 | 918 |
+| Resolution proof | 106 | 106 |
+| Unknown | 918 | 0 |
+
+Why five extra counterexamples? Consider `exists x P(x)` and the goal `P(A) or P(B)`. With two objects and two distinct names, the goal must hold. But both names can refer to the same object, leaving a second unnamed object where `P` holds. The original 913 cases assumed distinct names. This synthetic suite measures small formulas only.
+
+## Contributing
+
+For a wrong answer, [open an issue](https://github.com/Taz33m/AutomatedReasoning/issues) with the smallest shareable axioms and goal, the result you expected and a model or derivation that explains why. Saved files contain your formulas. Remove private examples before sharing. For a fix, add the failing case under `backend/` or `frontend/tests/` and run the checks above.
 
 [MIT license](LICENSE)

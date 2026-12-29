@@ -1,6 +1,15 @@
 [
   {
     "axioms": [
+      "forall x exists y Trusts(x,y)"
+    ],
+    "description": "Everyone trusts someone. Must there be one person everyone trusts?",
+    "hypothesis": "exists y forall x Trusts(x,y)",
+    "hint": "Each row has a True cell, so everyone trusts someone. No column is entirely True, so nobody has everyone’s trust.",
+    "name": "Who trusts whom?"
+  },
+  {
+    "axioms": [
       "forall x (Human(x) implies Mortal(x))",
       "Human(Socrates)"
     ],
@@ -62,7 +71,7 @@
       "forall x (Dog(x) implies Mammal(x))",
       "Mammal(Rex)"
     ],
-    "description": "See what happens when the search cannot close.",
+    "description": "Can you infer that Rex is a dog from the fact that Rex is a mammal?",
     "hypothesis": "Dog(Rex)",
     "name": "Missing premise"
   },

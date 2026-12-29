@@ -1,3 +1,4 @@
+import Counterexample from './counterexample'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -114,9 +115,12 @@ function Derivation({ proof }: { proof: Proof }) {
   )
 }
 
-export default function ProofPanel({ proof }: { proof: Proof }) {
+export default function ProofPanel({ proof, hint }: { proof: Proof; hint?: string }) {
   const [text, setText] = useState(false)
   const [copy, setCopy] = useState<'Copy' | 'Copied' | 'Select text to copy'>('Copy')
+  if (proof.counterexample) {
+    return <Counterexample original={proof.counterexample} proof={proof} hint={hint} />
+  }
   const conflict = proof.reason === 'inconsistent_axioms'
   const proved = proof.status === 'proved'
   const Status = conflict ? TriangleAlert : proved ? CircleCheck : CircleHelp
