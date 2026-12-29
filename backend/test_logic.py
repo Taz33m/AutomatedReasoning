@@ -172,16 +172,6 @@ class SearchTests(unittest.TestCase):
 
     def test_harder_exercises(self):
         root = Path(__file__).resolve().parents[1] / "benchmarks/university/harder"
-        # A known miss is allowed to improve. A false decision always fails.
-        open_cases = {
-            "names-9",
-            "profiles-9",
-            "order-9",
-            "orbit-9",
-            "alg-modular-interval-return",
-            "alg-modular-ortho-projection",
-            "alg-involutory-products",
-        }
         seen = set()
         for group, count in (
             ("scaling", 24),
@@ -199,12 +189,7 @@ class SearchTests(unittest.TestCase):
                 seen.add(key)
                 with self.subTest(exercise=key):
                     result = decide(row["axioms"], row["hypothesis"])
-                    if result["status"] == "unknown" and key in open_cases:
-                        self.assertFalse(result["proved"])
-                        self.assertNotIn("counterexample", result)
-                        continue
                     self.check_decision(row, result)
-        self.assertTrue(open_cases <= seen)
 
     def test_quantified_equivalence_shares_its_witness(self):
         # A counterexample to a universally quantified equivalence needs
@@ -265,7 +250,10 @@ class SearchTests(unittest.TestCase):
             for ex in examples:
                 with self.subTest(name=ex["name"], strategy=strategy):
                     proved, _, steps = engine.prove(ex["axioms"], ex["hypothesis"])
-                    if ex["name"] == "Dinner for six" and not proved:
+                    if (
+                        ex["name"] in ("Dinner for six", "Self-inverse products")
+                        and not proved
+                    ):
                         # The hybrid fallback handles this when the selected
                         # lifted strategy reaches its search limit.
                         self.assertIn(
@@ -282,6 +270,7 @@ class SearchTests(unittest.TestCase):
                             "Two roles",
                             "Four seats",
                             "Dinner for five",
+                            "Nine steps home",
                             "Lattice distributivity",
                         ),
                     )

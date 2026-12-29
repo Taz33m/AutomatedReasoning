@@ -35,6 +35,8 @@ jobs:
         run: |
           python benchmarks/university/run.py
           python benchmarks/university/run.py --probes
+          python benchmarks/university/run.py --harder
+          python benchmarks/university/run.py --algebra
           python benchmarks/university/run.py --transfer
           python benchmarks/university/run.py --sweep
           python benchmarks/university/harder/make_sweep.py

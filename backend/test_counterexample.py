@@ -4,7 +4,7 @@ import json
 import subprocess
 import sys
 import unittest
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -125,12 +125,12 @@ class CounterexampleTests(unittest.TestCase):
         result = self.check(needs_four, "false")
         self.assertEqual(result["counterexample"]["model"]["size"], 4)
         self.assertTrue(verify_model(**result["counterexample"]))
-        needs_nine = [
-            " and ".join(f"{a} != {b}" for a, b in combinations("ABCDEFGHI", 2))
+        needs_eleven = [
+            " and ".join(f"{a} != {b}" for a, b in combinations("ABCDEFGHIJK", 2))
         ]
         huge = "R(" + ",".join(["x"] * 60) + ")"
         cases = [
-            (needs_nine, "false", "bounded"),
+            (needs_eleven, "false", "bounded"),
             (["P(A)", "not P(B)"], huge, "table_limit"),
             ([" iff ".join(["P"] * 80)], "Q", "work_limit"),
         ]
@@ -139,6 +139,8 @@ class CounterexampleTests(unittest.TestCase):
             self.assertEqual(result["status"], "unknown")
             self.assertEqual(result["model_search"], why)
             self.assertNotIn("counterexample", result)
+            if why == "bounded":
+                self.assertIn("10 objects", result["message"])
         with patch("counterexample.MAX_WORK", 1), patch("relational.MAX_EXPANSION", 1):
             self.assertEqual(self.check([EACH], SHARED)["model_search"], "work_limit")
         with patch("counterexample.verify_model", return_value=False):
@@ -178,19 +180,51 @@ class CounterexampleTests(unittest.TestCase):
             self.assertEqual(result["model_source"], "table_propagation")
 
     def test_large_models_can_have_aliases_and_unnamed_objects(self):
-        names = "ABCDEFGH"
+        names = "ABCDEFGHIJ"
         distinct = " and ".join(f"{a} != {b}" for a, b in combinations(names, 2))
-        r = self.check([distinct, "Alias = A"], "R(Alias,H)")
+        r = self.check([distinct, "Alias = A"], "R(Alias,J)")
         report = r["counterexample"]
         self.assertTrue(verify_model(**report))
         m = report["model"]
-        self.assertEqual(m["size"], 8)
+        self.assertEqual(m["size"], 10)
         self.assertEqual(m["constants"]["Alias"], m["constants"]["A"])
-        self.assertEqual(len(set(m["constants"].values())), 8)
-        m["constants"]["H"] = m["constants"]["A"]
+        self.assertEqual(len(set(m["constants"].values())), 10)
+        m["constants"]["J"] = m["constants"]["A"]
         self.assertFalse(verify_model(**report))
+        # 10 names + 100 binary cells + 20 unary cells exceed the table cap.
+        r = self.check([distinct], "R(A,J) or P(A) or Q(J)")
+        self.assertEqual((r["status"], r["model_search"]), ("unknown", "table_limit"))
         r = self.check(["not P(A)", "not P(B)", "A != B", "exists x P(x)"], "false")
         self.assertEqual(r["counterexample"]["model"]["size"], 3)
+
+    def test_ten_objects_without_explicit_disequalities(self):
+        names = "ABCDEFGHIJ"
+        profiles = [
+            " and ".join(
+                ("" if i & (1 << bit) else "not ") + f"P{bit}({name})"
+                for bit in range(4)
+            )
+            for i, name in enumerate(names)
+        ]
+        order = [
+            "forall x not Before(x,x)",
+            "Before(x,y) and Before(y,z) implies Before(x,z)",
+            " and ".join(f"Before({a},{b})" for a, b in pairwise(names)),
+        ]
+
+        def after(n):
+            return "step(" * n + "A" + ")" * n
+
+        for premises, goal in [
+            (profiles, "false"),
+            (order, "Before(J,A)"),
+            # Every shorter period dividing ten divides either two or five.
+            ([f"{after(10)} = A"], f"{after(2)} = A or {after(5)} = A"),
+        ]:
+            with self.subTest(goal=goal):
+                report = self.check(premises, goal)["counterexample"]
+                self.assertEqual(report["model"]["size"], 10)
+                self.assertTrue(verify_model(**report))
 
     def test_forced_literals_do_not_skip_a_deferred_guess(self):
         r = self.check(["P or Q", "P implies R", "not R", "not Q or S"], "false")

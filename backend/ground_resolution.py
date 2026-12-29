@@ -9,6 +9,7 @@ from collections import defaultdict
 from itertools import combinations, product
 from time import monotonic
 
+from equations import equality_instances
 from inference_engine import (
     MESSAGES,
     ProofStep,
@@ -108,7 +109,11 @@ class GroundSearch:
         rules = {
             s.source: i for i, s in enumerate(self.seeds) if s.operation == "identity"
         }
-        if not rules:
+        hints = equality_instances(self.seeds, rules, self.check_time) if rules else []
+        if hints:
+            for index, substitution in hints:
+                self.instantiate(index, substitution)
+        elif not rules:
             self.by_position(names)
         else:
             self.with_identity(names, rules)

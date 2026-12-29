@@ -9,7 +9,8 @@ import sys
 
 from logic_parser import Grammar, SizeLimit
 
-DOMAIN_SIZES = range(1, 9)
+# Ten objects still fit a binary relation and a name per object in 128 entries.
+DOMAIN_SIZES = range(1, 11)
 MAX_ENTRIES = 128
 MAX_STEPS = 100_000
 

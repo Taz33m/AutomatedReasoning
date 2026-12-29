@@ -32,7 +32,24 @@ class Search:
     def __init__(self, clauses, size):
         self.domain = range(size)
         self.clauses = [(c, sorted(c.get_variables())) for c in clauses]
-        self.clauses.sort(key=lambda item: (len(item[0].literals), len(item[1])))
+        # Order ground facts by the last name they need, numbering names
+        # on first appearance. Check all constraints on A, B and C before
+        # assigning D, so a bad alias cannot multiply into many branches.
+        names = {}
+
+        def priority(item):
+            clause, variables = item
+            rank = float("inf")
+            if len(clause.literals) == 1 and not variables:
+                terms = clause.literals[0].terms
+                if all(t.type == "const" for t in terms):
+                    rank = max(
+                        (names.setdefault(t.name, len(names)) for t in terms),
+                        default=-1,
+                    )
+            return len(clause.literals), len(variables), rank
+
+        self.clauses.sort(key=priority)
         self.work = MAX_WORK
         self.cells = {}
 
@@ -203,7 +220,8 @@ def find_counterexample(axioms, hypothesis, *, table_attempts=None):
         limited = False
         for size in DOMAIN_SIZES:
             if not fits_table(size, arities, constants):
-                return None, "table_limit"
+                # A larger table would not settle a smaller unfinished size.
+                return None, "work_limit" if limited else "table_limit"
             search = Search(clauses, size)
             try:
                 found = search.solve()
@@ -248,7 +266,7 @@ STOP = {
     "work_limit": "The counterexample search reached its work limit.",
     "table_limit": "The model tables would exceed 128 entries.",
     "unverified": "A candidate failed verification. No counterexample is certified.",
-    "bounded": "No counterexample found with up to eight objects. Larger domains remain open.",
+    "bounded": f"No counterexample found with up to {DOMAIN_SIZES[-1]} objects. Larger domains remain open.",
 }
 
 

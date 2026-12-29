@@ -68,7 +68,7 @@ class VerifyModelTests(unittest.TestCase):
         goal = "P(f(A))"
         self.assertTrue(verify_model([], goal, m))
         for changes in (
-            [{"size": n} for n in (True, 0, 9, 2.0, None)]
+            [{"size": n} for n in (True, 0, 11, 2.0, None)]
             + [{"constants": c} for c in ({}, {"A": False}, {"A": 2}, {"A": 0, "B": 0})]
             + [
                 {"functions": []},
@@ -91,9 +91,23 @@ class VerifyModelTests(unittest.TestCase):
                 self.assertFalse(verify_model([], goal, {**m, **changes}))
 
     def test_domain_bounds_even_without_tables(self):
-        for size in range(1, 9):
+        for size in range(1, 11):
             self.assertTrue(verify_model([], "false", model(size=size)))
-        self.assertFalse(verify_model([], "false", model(size=9)))
+        self.assertFalse(verify_model([], "false", model(size=11)))
+
+    def test_ten_objects_still_have_a_128_entry_budget(self):
+        # The last cells are the only true ones. All eight names can alias.
+        m = model(
+            table("R", 2, *([False] * 99), True),
+            table("P", 1, *([False] * 9), True),
+            table("Q", 1, *([False] * 9), True),
+            size=10,
+            constants=dict.fromkeys("ABCDEFGH", 9),
+        )
+        premises = ["R(A,B)", "P(C)", "Q(D)", "E = F", "G = H"]
+        self.assertTrue(verify_model(premises, "false", m))
+        m["constants"]["I"] = 9
+        self.assertIsNone(evaluate_model([*premises, "A = I"], "false", m))
 
     def test_signature_is_exact_even_in_skipped_branches(self):
         p = table("P", 0, False)
